@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>로또 번호 분석기</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --text: #191919;
+    --muted: #666666;
+    --border: #e4e6ea;
+    --grid: #eceef1;
+    --series-1: #257de0;
+    --ref: #191919;
+    --accent: #257de0;
+    --accent-ink: #ffffff;
+    --chip: #eef3fb;
+    --good-ink: #006c10;
+    --warn-bg: #fff6e0;
+    --warn-ink: #7a4b00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --bg: #121212;
+      --surface: #191919;
+      --text: #efefef;
+      --muted: #9c9c9c;
+      --border: #2e2e2e;
+      --grid: #2a2a2a;
+      --series-1: #338ced;
+      --ref: #efefef;
+      --accent: #338ced;
+      --chip: #1f2a38;
+      --good-ink: #4cc760;
+      --warn-bg: #3a2e12;
+      --warn-ink: #f5c86a;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #121212; --surface: #191919; --text: #efefef; --muted: #9c9c9c;
+    --border: #2e2e2e; --grid: #2a2a2a; --series-1: #338ced; --ref: #efefef;
+    --accent: #338ced; --chip: #1f2a38; --good-ink: #4cc760;
+    --warn-bg: #3a2e12; --warn-ink: #f5c86a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.6;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  .lead { color: var(--muted); margin: 0 0 24px; }
+  h2 { font-size: 20px; margin: 0 0 4px; }
+  .desc { color: var(--muted); font-size: 14px; margin: 0 0 16px; }
+  section {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 24px; margin-bottom: 20px;
+  }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+  .tile .k { font-size: 13px; color: var(--muted); }
+  .tile .v { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+  /* 생성기 */
+  .opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 6px 16px; }
+  .opt { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; cursor: pointer; }
+  .opt input { margin-top: 4px; width: 16px; height: 16px; accent-color: var(--accent); flex: none; }
+  .opt small { color: var(--muted); display: block; }
+  .nums-in { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+  .nums-in label { font-size: 14px; flex: 1; min-width: 200px; }
+  .nums-in input {
+    width: 100%; margin-top: 4px; padding: 8px 10px; font-size: 14px; font-family: inherit;
+    border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text);
+  }
+  .btn {
+    border: none; border-radius: 10px; padding: 12px 18px; font-size: 16px; font-weight: 700;
+    background: var(--accent); color: var(--accent-ink); cursor: pointer; font-family: inherit;
+  }
+  .btn:disabled { opacity: .6; cursor: default; }
+  .btn.ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+  .actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  .games { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .game { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .game .label { width: 18px; font-weight: 700; color: var(--muted); }
+  .balls { display: flex; gap: 6px; }
+  .ball {
+    width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 15px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.35);
+    font-variant-numeric: tabular-nums;
+  }
+  .b1 { background: #e8a800; } .b2 { background: #2f8fd4; } .b3 { background: #e0504f; }
+  .b4 { background: #7d7d7d; } .b5 { background: #5aa02c; }
+  .game .meta { font-size: 13px; color: var(--muted); }
+  .notice {
+    margin-top: 16px; padding: 12px 14px; border-radius: 10px; font-size: 14px;
+    background: var(--warn-bg); color: var(--warn-ink);
+  }
+
+  /* 검증 */
+  .controls { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+  .controls label { font-size: 14px; }
+  .controls select {
+    display: block; margin-top: 4px; padding: 8px 10px; font-size: 14px; font-family: inherit;
+    border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text);
+  }
+  .progress { font-size: 14px; color: var(--muted); margin-top: 8px; min-height: 22px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  .table-scroll { overflow-x: auto; margin-top: 16px; }
+  .verdict { margin-top: 16px; padding: 14px; border-radius: 10px; background: var(--chip); font-size: 15px; }
+  .verdict b { color: var(--text); }
+
+  /* 차트 */
+  .chart { position: relative; margin-top: 16px; }
+  .chart h3 { font-size: 15px; margin: 0 0 2px; }
+  .chart .cap { font-size: 13px; color: var(--muted); margin: 0 0 6px; }
+  .chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .chart .grid { stroke: var(--grid); stroke-width: 1; }
+  .chart .axis-text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+  .chart .bar { fill: var(--series-1); }
+  .chart .hit { fill: transparent; cursor: default; }
+  .chart .bar.dim { opacity: .35; }
+  .chart .ref { stroke: var(--ref); stroke-width: 1.5; stroke-dasharray: 5 4; }
+  .chart .ref-text { fill: var(--text); font-size: 11px; font-weight: 700; }
+  .chart .val { fill: var(--text); font-size: 11px; font-weight: 700; }
+  .tip {
+    position: absolute; pointer-events: none; background: var(--text); color: var(--surface);
+    font-size: 13px; padding: 6px 10px; border-radius: 8px; white-space: nowrap;
+    transform: translate(-50%, -110%); opacity: 0; transition: opacity .1s; z-index: 2;
+  }
+  details { margin-top: 10px; font-size: 14px; }
+  summary { cursor: pointer; color: var(--accent); }
+  .grid-table { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 4px 12px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  footer { color: var(--muted); font-size: 13px; text-align: center; margin-top: 24px; }
+  @media (max-width: 480px) {
+    section { padding: 18px; }
+    .ball { width: 32px; height: 32px; font-size: 14px; }
+  }
+</style>
+<script src="data/draws.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎱 로또 번호 분석기</h1>
+  <p class="lead">유료 서비스처럼 '분석 번호'를 만들어 보고, 그 방법이 정말 통하는지 역대 당첨 결과로 직접 검증합니다.</p>
+
+  <div class="tiles">
+    <div class="tile"><div class="k">분석한 회차</div><div class="v" id="tDraws">-</div></div>
+    <div class="tile"><div class="k">1등 확률 (어떤 번호든)</div><div class="v">1 / 8,145,060</div></div>
+    <div class="tile"><div class="k">5등 이상 확률</div><div class="v">약 2.38%</div></div>
+  </div>
+
+  <!-- ① 생성기 -->
+  <section>
+    <h2>① 분석 번호 생성기</h2>
+    <p class="desc">유료 번호 서비스에서 흔히 쓰는 조건들입니다. 원하는 조건을 켜고 번호를 만들어 보세요.</p>
+    <div class="opts" id="opts">
+      <label class="opt"><input type="checkbox" data-opt="sum" checked><span>번호 합계 100~175<small>당첨번호 합계가 가장 많이 몰리는 구간</small></span></label>
+      <label class="opt"><input type="checkbox" data-opt="oddEven" checked><span>홀짝 비율 2:4 ~ 4:2<small>전부 홀수, 전부 짝수 같은 조합 제외</small></span></label>
+      <label class="opt"><input type="checkbox" data-opt="lowHigh" checked><span>저번호(1~22)·고번호 비율 2:4 ~ 4:2</span></label>
+      <label class="opt"><input type="checkbox" data-opt="consec" checked><span>연속 번호 최대 1쌍<small>예: 12, 13은 허용, 12, 13, 14는 제외</small></span></label>
+      <label class="opt"><input type="checkbox" data-opt="hot"><span>최근 50회 '핫넘버' 2개 이상 포함<small>최근에 자주 나온 상위 15개 번호</small></span></label>
+      <label class="opt"><input type="checkbox" data-opt="unpopular"><span>32~45번 2개 이상 포함<small>생일 번호(1~31)를 피해 당첨 시 나눠 갖는 사람 줄이기</small></span></label>
+    </div>
+    <div class="nums-in">
+      <label>꼭 넣을 번호 (고정수)<input id="fixed" placeholder="예: 7, 23" inputmode="numeric"></label>
+      <label>빼고 싶은 번호 (제외수)<input id="exclude" placeholder="예: 1, 2, 3" inputmode="numeric"></label>
+    </div>
+    <div class="actions">
+      <button class="btn" id="gen">번호 5게임 만들기</button>
+    </div>
+    <div class="games" id="games"></div>
+    <div class="notice">
+      어떤 조건으로 만든 조합이든 1등 확률은 <b>8,145,060분의 1로 똑같습니다.</b>
+      조건은 '그럴듯해 보이는' 조합을 고를 뿐이에요. 정말 그런지는 아래 ②에서 직접 확인해 보세요.
+    </div>
+  </section>
+
+  <!-- ② 검증 -->
+  <section>
+    <h2>② 이 방법들, 정말 효과가 있을까? (백테스트)</h2>
+    <p class="desc">
+      과거 회차마다 <b>그 회차 이전 데이터만</b> 써서 전략별로 5게임씩 샀다고 가정하고, 실제 당첨번호와 비교합니다.
+      운의 영향을 줄이려고 같은 실험을 여러 번 반복해 평균을 냅니다.
+    </p>
+    <div class="controls">
+      <label>검증 기간
+        <select id="period">
+          <option value="100">최근 100회</option>
+          <option value="250" selected>최근 250회 (약 5년)</option>
+          <option value="500">최근 500회 (약 10년)</option>
+        </select>
+      </label>
+      <label>반복 횟수
+        <select id="trials">
+          <option value="20">20번</option>
+          <option value="50" selected>50번</option>
+          <option value="100">100번 (느림)</option>
+        </select>
+      </label>
+      <button class="btn" id="run">검증 실행</button>
+    </div>
+    <div class="progress" id="progress"></div>
+    <div id="btResult" hidden>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>전략</th><th>평균 맞힌 개수</th><th>5등 이상</th><th>1등</th><th>2등</th><th>3등</th><th>4등</th><th>5등</th><th>회수율</th></tr></thead>
+          <tbody id="btBody"></tbody>
+          <tfoot><tr><td>이론값 (완전 무작위)</td><td>0.800개</td><td>2.38%</td><td colspan="5" style="text-align:left;color:var(--muted)">게임 수 × 확률</td><td>약 50%</td></tr></tfoot>
+        </table>
+      </div>
+      <div class="chart" id="chartMatch"></div>
+      <div class="verdict" id="verdict"></div>
+      <details>
+        <summary>회수율이 전략마다 크게 다른 이유</summary>
+        <p class="desc" style="margin-top:8px">
+          회수율은 쓴 돈 대비 받은 당첨금 비율입니다. 2등(수천만 원)이나 3등(백만 원대)이 <b>한 번만</b> 터져도 크게 뛰기 때문에,
+          전략의 실력보다 <b>운</b>에 좌우됩니다. 반복 횟수를 바꿔 다시 실행하면 순위가 뒤바뀌는 걸 볼 수 있어요.
+          전략을 비교할 때는 운의 영향이 적은 '평균 맞힌 개수'를 보는 것이 정확합니다.
+        </p>
+      </details>
+      <details>
+        <summary>핫넘버·콜드넘버의 '5등 이상' 비율이 조금 높게 나오는 이유</summary>
+        <p class="desc" style="margin-top:8px">
+          두 전략은 45개가 아닌 <b>15개 번호 안에서만</b> 고르기 때문에 5게임의 번호가 서로 많이 겹칩니다.
+          그래서 당첨번호가 그 15개에 많이 들어간 회차에는 여러 게임이 한꺼번에 맞고, 아닌 회차에는 한꺼번에 꽝이 나요.
+          <b>평균 맞힌 개수는 그대로</b>인데 결과가 '몰려서' 나올 뿐이라, 예측력이 생긴 것은 아닙니다.
+          실제로 기간을 나눠 보면 15개 안에 든 당첨번호 수가 무작위 기대값(2개) 위아래로 왔다 갔다 합니다.
+        </p>
+      </details>
+    </div>
+  </section>
+
+  <!-- ③ 번호별 출현 -->
+  <section>
+    <h2>③ 번호별로 나온 횟수 — 정말 '잘 나오는 번호'가 있을까?</h2>
+    <p class="desc" id="freqDesc"></p>
+    <div class="chart" id="chartFreq"></div>
+    <div class="verdict" id="freqVerdict"></div>
+    <details>
+      <summary>표로 보기</summary>
+      <div class="grid-table" id="freqTable"></div>
+    </details>
+  </section>
+
+  <!-- ④ 인기 번호 -->
+  <section>
+    <h2>④ 사람들이 많이 고르는 번호가 있을까?</h2>
+    <p class="desc">
+      당첨번호 6개 중 <b>1~31번(생일에 쓰이는 번호)</b>이 몇 개였는지에 따라 1등 당첨자 수를 비교했습니다.
+      회차마다 판매량이 달라서 <b>판매액 1,000억 원당 1등 당첨자 수</b>로 맞췄어요. (601회 이후)
+    </p>
+    <div class="chart" id="chartPop"></div>
+    <div class="verdict" id="popVerdict"></div>
+  </section>
+
+  <footer>
+    데이터: <a href="https://github.com/smok95/lotto" target="_blank" rel="noopener" style="color:inherit">smok95/lotto</a>
+    (동행복권 결과를 정리한 비공식 데이터) · <span id="lastDraw"></span><br>
+    재미와 학습용입니다. 로또는 평균적으로 산 금액의 절반 정도만 돌려받는 구조예요.
+  </footer>
+</div>
+
+<script>
+  // ================= 데이터 =================
+  const RAW = window.LOTTO_DATA.draws;
+  // [no, date, n1..n6, bonus, w1, p1, p2, p3, sales]
+  const DRAWS = RAW.map(r => ({
+    no: r[0], date: r[1], nums: r.slice(2, 8), bonus: r[8],
+    w1: r[9], p1: r[10], p2: r[11], p3: r[12], sales: r[13],
+  }));
+  const N = DRAWS.length;
+  const $ = id => document.getElementById(id);
+  const fmt = (x, d = 0) => x.toLocaleString("ko-KR", { minimumFractionDigits: d, maximumFractionDigits: d });
+
+  $("tDraws").textContent = `${fmt(N)}회`;
+  $("lastDraw").textContent = `마지막 반영: ${DRAWS[N - 1].no}회 (${DRAWS[N - 1].date})`;
+
+  // ================= 난수 =================
+  // 검증용: 같은 결과를 재현할 수 있는 난수 (mulberry32)
+  function seeded(seed) {
+    return () => {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  // 생성기용: 진짜 무작위
+  const cryptoRng = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+
+  function pickFrom(pool, k, rng) {
+    const a = [...pool];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a.slice(0, k);
+  }
+  const ALL = Array.from({ length: 45 }, (_, i) => i + 1);
+
+  // ================= 핫/콜드 넘버 (idx 회차 '이전' 50회 기준) =================
+  const poolCache = new Map();
+  function pools(idx) {
+    if (poolCache.has(idx)) return poolCache.get(idx);
+    const cnt = new Array(46).fill(0);
+    for (let i = Math.max(0, idx - 50); i < idx; i++) DRAWS[i].nums.forEach(n => cnt[n]++);
+    const byHot = [...ALL].sort((a, b) => cnt[b] - cnt[a] || a - b);
+    const p = { hot: byHot.slice(0, 15), cold: byHot.slice(-15) };
+    poolCache.set(idx, p);
+    return p;
+  }
+
+  // ================= 조건 검사 & 번호 만들기 =================
+  function passes(g, o, hotSet) {
+    if (o.sum) { const s = g.reduce((a, b) => a + b, 0); if (s < 100 || s > 175) return false; }
+    if (o.oddEven) { const odd = g.filter(x => x % 2).length; if (odd < 2 || odd > 4) return false; }
+    if (o.lowHigh) { const low = g.filter(x => x <= 22).length; if (low < 2 || low > 4) return false; }
+    if (o.consec) { let c = 0; for (let i = 1; i < 6; i++) if (g[i] - g[i - 1] === 1) c++; if (c > 1) return false; }
+    if (o.hot && g.filter(x => hotSet.has(x)).length < 2) return false;
+    if (o.unpopular && g.filter(x => x >= 32).length < 2) return false;
+    return true;
+  }
+
+  // idx: 몇 번째 회차 '직전' 시점에서 만드는지 (핫넘버 계산용). 생성기는 N(최신 이후)
+  function makeGame(o, rng, idx) {
+    const fixed = (o.fixed || []).slice(0, 6);
+    const pool = ALL.filter(n => !fixed.includes(n) && !(o.exclude || []).includes(n));
+    const hotSet = new Set(pools(idx).hot);
+    let g;
+    for (let t = 0; t < 3000; t++) {
+      g = [...fixed, ...pickFrom(pool, 6 - fixed.length, rng)].sort((a, b) => a - b);
+      if (passes(g, o, hotSet)) return { g, ok: true };
+    }
+    return { g, ok: false }; // 조건이 너무 빡빡하면 마지막 조합 사용
+  }
+
+  function readOpts() {
+    const o = {};
+    document.querySelectorAll("[data-opt]").forEach(c => o[c.dataset.opt] = c.checked);
+    const parse = s => [...new Set((s.match(/\d+/g) || []).map(Number).filter(n => n >= 1 && n <= 45))];
+    o.fixed = parse($("fixed").value);
+    o.exclude = parse($("exclude").value).filter(n => !o.fixed.includes(n));
+    return o;
+  }
+
+  // ================= ① 생성기 화면 =================
+  const ballClass = n => n <= 10 ? "b1" : n <= 20 ? "b2" : n <= 30 ? "b3" : n <= 40 ? "b4" : "b5";
+  function ballsEl(nums) {
+    const wrap = document.createElement("div");
+    wrap.className = "balls";
+    nums.forEach(n => {
+      const b = document.createElement("div");
+      b.className = `ball ${ballClass(n)}`;
+      b.textContent = n;
+      wrap.appendChild(b);
+    });
+    return wrap;
+  }
+
+  $("gen").onclick = () => {
+    const o = readOpts();
+    const box = $("games");
+    box.innerHTML = "";
+    let anyFail = false;
+    ["A", "B", "C", "D", "E"].forEach(label => {
+      const { g, ok } = makeGame(o, cryptoRng, N);
+      if (!ok) anyFail = true;
+      const row = document.createElement("div");
+      row.className = "game";
+      const l = document.createElement("span");
+      l.className = "label"; l.textContent = label;
+      const m = document.createElement("span");
+      m.className = "meta";
+      const odd = g.filter(x => x % 2).length;
+      m.textContent = `합계 ${g.reduce((a, b) => a + b, 0)} · 홀${odd}:짝${6 - odd}`;
+      row.append(l, ballsEl(g), m);
+      box.appendChild(row);
+    });
+    if (anyFail) {
+      const w = document.createElement("div");
+      w.className = "meta";
+      w.textContent = "⚠ 조건이 너무 많아 일부 게임은 조건을 다 맞추지 못했어요. 고정수·제외수를 줄여 보세요.";
+      box.appendChild(w);
+    }
+  };
+
+  // ================= ② 백테스트 =================
+  const STRATEGIES = [
+    { key: "random", name: "무작위 (자동 번호)", opts: {} },
+    { key: "paid", name: "유료 서비스식 필터", opts: { sum: true, oddEven: true, lowHigh: true, consec: true } },
+    { key: "hot", name: "핫넘버 (최근 많이 나온 번호)", pool: "hot" },
+    { key: "cold", name: "콜드넘버 (최근 안 나온 번호)", pool: "cold" },
+    { key: "mine", name: "내 생성기 설정 (①)", mine: true },
+  ];
+
+  function rankOf(g, d) {
+    let m = 0;
+    for (const x of g) if (d.nums.includes(x)) m++;
+    if (m === 6) return [m, 1];
+    if (m === 5) return [m, g.includes(d.bonus) ? 2 : 3];
+    if (m === 4) return [m, 4];
+    if (m === 3) return [m, 5];
+    return [m, 0];
+  }
+  const prizeOf = (rank, d) => [0, d.p1, d.p2, d.p3, 50000, 5000][rank] || 0;
+
+  async function runBacktest() {
+    const period = Number($("period").value);
+    const trials = Number($("trials").value);
+    const start = N - period;
+    const mineOpts = readOpts();
+    $("run").disabled = true;
+    $("btResult").hidden = true;
+    const results = [];
+    for (const [si, s] of STRATEGIES.entries()) {
+      $("progress").textContent = `계산 중... ${s.name} (${si + 1}/${STRATEGIES.length})`;
+      await new Promise(r => setTimeout(r, 20)); // 화면이 멈추지 않게 잠깐 쉬기
+      const res = { name: s.name, games: 0, matched: 0, ranks: [0, 0, 0, 0, 0, 0], money: 0 };
+      for (let t = 0; t < trials; t++) {
+        const rng = seeded(1000 * (si + 1) + t);
+        for (let i = start; i < N; i++) {
+          const d = DRAWS[i];
+          for (let k = 0; k < 5; k++) {
+            let g;
+            if (s.pool) g = pickFrom(pools(i)[s.pool], 6, rng);
+            else g = makeGame(s.mine ? mineOpts : s.opts, rng, i).g;
+            const [m, rank] = rankOf(g, d);
+            res.games++; res.matched += m; res.ranks[rank]++; res.money += prizeOf(rank, d);
+          }
+        }
+      }
+      results.push(res);
+    }
+    $("progress").textContent =
+      `완료: ${DRAWS[start].no}회 ~ ${DRAWS[N - 1].no}회 (${period}회) × 전략별 5게임 × ${trials}번 반복 = 전략마다 ${fmt(period * 5 * trials)}게임`;
+    showBacktest(results);
+    $("run").disabled = false;
+  }
+  $("run").onclick = runBacktest;
+
+  function showBacktest(results) {
+    const body = $("btBody");
+    body.innerHTML = "";
+    results.forEach(r => {
+      const tr = document.createElement("tr");
+      const win = r.games - r.ranks[0];
+      const cells = [
+        r.name,
+        `${(r.matched / r.games).toFixed(3)}개`,
+        `${(100 * win / r.games).toFixed(2)}%`,
+        fmt(r.ranks[1]), fmt(r.ranks[2]), fmt(r.ranks[3]), fmt(r.ranks[4]), fmt(r.ranks[5]),
+        `${(100 * r.money / (r.games * 1000)).toFixed(1)}%`,
+      ];
+      cells.forEach(c => { const td = document.createElement("td"); td.textContent = c; tr.appendChild(td); });
+      body.appendChild(tr);
+    });
+
+    const avg = results.map(r => r.matched / r.games);
+    barChart($("chartMatch"), {
+      title: "전략별 평균 맞힌 개수 (게임당)",
+      cap: "점선은 완전 무작위일 때의 이론값 0.8개. 막대 위 숫자는 실제 결과",
+      data: results.map((r, i) => ({ label: r.name.split(" (")[0], value: avg[i], tip: `${r.name}: 평균 ${avg[i].toFixed(3)}개` })),
+      yMin: 0.7, yMax: 0.9, ref: 0.8, refLabel: "이론값 0.8",
+      fmtTick: v => v.toFixed(2), showValues: v => v.toFixed(3), height: 230,
+    });
+
+    const lo = Math.min(...avg), hi = Math.max(...avg);
+    $("verdict").innerHTML =
+      `<b>결론:</b> 모든 전략의 평균 맞힌 개수가 <b>${lo.toFixed(3)}~${hi.toFixed(3)}개</b>로, 완전 무작위 이론값 <b>0.800개</b>와 거의 같습니다. ` +
+      `유료 서비스식 필터도, 핫넘버·콜드넘버도 자동 번호보다 <b>의미 있게</b> 더 맞히지 못했어요. ` +
+      `0.01개 안팎의 차이는 기간이나 반복 횟수를 바꾸면 순위가 뒤바뀌는 우연의 흔들림입니다.`;
+    $("btResult").hidden = false;
+  }
+
+  // ================= ③ 번호별 출현 횟수 =================
+  (function frequency() {
+    const cnt = new Array(46).fill(0);
+    DRAWS.forEach(d => d.nums.forEach(n => cnt[n]++));
+    const exp = N * 6 / 45;
+    const chi = ALL.reduce((s, n) => s + (cnt[n] - exp) ** 2 / exp, 0);
+    const maxN = ALL.reduce((a, b) => cnt[b] > cnt[a] ? b : a);
+    const minN = ALL.reduce((a, b) => cnt[b] < cnt[a] ? b : a);
+    $("freqDesc").textContent =
+      `1회~${DRAWS[N - 1].no}회 보너스 제외 당첨번호 ${fmt(N * 6)}개. 공정하다면 번호마다 평균 ${exp.toFixed(1)}회씩 나와야 합니다.`;
+    barChart($("chartFreq"), {
+      title: "번호별 출현 횟수",
+      cap: `점선: 공정할 때의 기대값 ${exp.toFixed(1)}회`,
+      data: ALL.map(n => ({ label: String(n), value: cnt[n], tip: `${n}번: ${cnt[n]}회 (기대값보다 ${cnt[n] >= exp ? "+" : ""}${(cnt[n] - exp).toFixed(1)})` })),
+      yMin: 0, yMax: Math.ceil(Math.max(...cnt) / 20) * 20, ref: exp, refLabel: `기대값 ${exp.toFixed(0)}`,
+      fmtTick: v => v, xEvery: 5, height: 240,
+    });
+    $("freqVerdict").innerHTML =
+      `가장 많이 나온 <b>${maxN}번(${cnt[maxN]}회)</b>과 가장 적게 나온 <b>${minN}번(${cnt[minN]}회)</b>의 차이는 커 보이지만, ` +
+      `통계 검정(카이제곱) 값은 <b>${chi.toFixed(1)}</b>로 '우연이라고 보기 어려운' 기준값 <b>60.5</b>보다 훨씬 작습니다. ` +
+      `즉 <b>공정한 추첨에서 자연스럽게 생기는 정도의 차이</b>이고, ${maxN}번이 앞으로 더 잘 나온다는 뜻이 아닙니다.`;
+    const tb = $("freqTable");
+    ALL.forEach(n => { const s = document.createElement("span"); s.textContent = `${n}번: ${cnt[n]}회`; tb.appendChild(s); });
+  })();
+
+  // ================= ④ 인기 번호 =================
+  (function popular() {
+    const groups = Array.from({ length: 7 }, () => []);
+    DRAWS.slice(600).forEach(d => {
+      if (!d.sales) return;
+      const k = d.nums.filter(n => n <= 31).length;
+      groups[k].push(d.w1 / (d.sales / 1e11));
+    });
+    const rows = groups.map((g, k) => ({ k, n: g.length, avg: g.length ? g.reduce((a, b) => a + b, 0) / g.length : 0 }))
+      .filter(r => r.n >= 5);
+    barChart($("chartPop"), {
+      title: "당첨번호 중 1~31번 개수별 1등 당첨자 수 (판매 1,000억 원당 평균)",
+      cap: "막대 아래 숫자: 해당하는 회차 수",
+      data: rows.map(r => ({ label: `${r.k}개`, sub: `${r.n}회`, value: r.avg, tip: `1~31번 ${r.k}개: ${r.n}회, 평균 ${r.avg.toFixed(1)}명` })),
+      yMin: 0, yMax: Math.ceil(Math.max(...rows.map(r => r.avg)) / 5) * 5,
+      fmtTick: v => v, showValues: v => v.toFixed(1), height: 230,
+    });
+    const first = rows[0], last = rows[rows.length - 1];
+    $("popVerdict").innerHTML =
+      `1~31번이 많이 섞인 회차일수록 1등 당첨자가 조금 더 많은 경향이 있습니다 ` +
+      `(${first.k}개일 때 ${first.avg.toFixed(1)}명 → ${last.k}개일 때 ${last.avg.toFixed(1)}명). ` +
+      `생일 번호를 고르는 사람이 있다는 신호지만 차이는 크지 않아요. ` +
+      `<b>당첨 확률은 그대로</b>이고, 1등이 됐을 때 <b>나눠 갖는 사람이 조금 줄어드는</b> 정도의 효과입니다.`;
+  })();
+
+  // ================= 막대 차트 (SVG) =================
+  function barChart(el, cfg) {
+    el.innerHTML = "";
+    const h3 = document.createElement("h3"); h3.textContent = cfg.title;
+    const cap = document.createElement("p"); cap.className = "cap"; cap.textContent = cfg.cap || "";
+    el.append(h3, cap);
+
+    const W = 680, H = cfg.height || 240;
+    // 기준선 이름표는 막대와 겹치지 않게 오른쪽 여백에 표시
+    const m = { t: 18, r: cfg.ref != null ? 78 : 8, b: cfg.data.some(d => d.sub) ? 40 : 24, l: 40 };
+    const iw = W - m.l - m.r, ih = H - m.t - m.b;
+    const n = cfg.data.length;
+    const step = iw / n;
+    const bw = Math.max(4, Math.min(56, step - 2)); // 막대 사이 최소 2px 간격
+    const y = v => m.t + ih - (Math.max(cfg.yMin, Math.min(cfg.yMax, v)) - cfg.yMin) / (cfg.yMax - cfg.yMin) * ih;
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", cfg.title);
+    const add = (tag, attrs, text) => {
+      const e = document.createElementNS(NS, tag);
+      for (const k in attrs) e.setAttribute(k, attrs[k]);
+      if (text != null) e.textContent = text;
+      svg.appendChild(e);
+      return e;
+    };
+
+    // 눈금 (4칸)
+    for (let i = 0; i <= 4; i++) {
+      const v = cfg.yMin + (cfg.yMax - cfg.yMin) * i / 4;
+      add("line", { class: "grid", x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) });
+      add("text", { class: "axis-text", x: m.l - 6, y: y(v) + 4, "text-anchor": "end" }, cfg.fmtTick(v));
+    }
+
+    const tip = document.createElement("div");
+    tip.className = "tip";
+    el.appendChild(tip);
+
+    const base = y(cfg.yMin);
+    cfg.data.forEach((d, i) => {
+      const cx = m.l + step * i + step / 2;
+      const top = y(d.value);
+      const hgt = Math.max(1, base - top);
+      const r = Math.min(4, bw / 2, hgt);
+      const x0 = cx - bw / 2;
+      // 위쪽 모서리만 둥근 막대 (바닥은 기준선에 붙음)
+      add("path", {
+        class: "bar",
+        d: `M${x0},${base} V${top + r} Q${x0},${top} ${x0 + r},${top} H${x0 + bw - r} Q${x0 + bw},${top} ${x0 + bw},${top + r} V${base} Z`,
+      });
+      if (cfg.showValues) add("text", { class: "val", x: cx, y: top - 5, "text-anchor": "middle" }, cfg.showValues(d.value));
+      if (!cfg.xEvery || (i + 1) % cfg.xEvery === 0 || i === 0)
+        add("text", { class: "axis-text", x: cx, y: base + 15, "text-anchor": "middle" }, d.label);
+      if (d.sub) add("text", { class: "axis-text", x: cx, y: base + 30, "text-anchor": "middle" }, d.sub);
+      // 마우스 반응 영역은 막대보다 넓게
+      const hit = add("rect", { class: "hit", x: m.l + step * i, y: m.t, width: step, height: ih });
+      hit.addEventListener("mouseenter", () => {
+        tip.textContent = d.tip;
+        const rect = svg.getBoundingClientRect(), sc = rect.width / W;
+        tip.style.left = `${Math.min(Math.max(cx * sc, 90), rect.width - 90)}px`;
+        tip.style.top = `${top * sc + el.querySelector("svg").offsetTop}px`;
+        tip.style.opacity = 1;
+      });
+      hit.addEventListener("mouseleave", () => tip.style.opacity = 0);
+    });
+
+    if (cfg.ref != null) {
+      add("line", { class: "ref", x1: m.l, x2: W - m.r, y1: y(cfg.ref), y2: y(cfg.ref) });
+      add("text", { class: "ref-text", x: W - m.r + 6, y: y(cfg.ref) + 4, "text-anchor": "start" }, cfg.refLabel);
+    }
+    add("line", { stroke: "var(--muted)", "stroke-width": 1, x1: m.l, x2: W - m.r, y1: base, y2: base });
+    el.appendChild(svg);
+  }
+
+  // 처음 열 때 생성기 한 번 실행
+  $("gen").click();
+</script>
+</body>
+</html>
