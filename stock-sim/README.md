@@ -8,9 +8,13 @@
    - 직접 실행: `pip install -r requirements.txt` 후 `python -m streamlit run app.py`
 
 ## 다른 PC에서 이어서 하기
-1. 처음: `git clone https://github.com/leeks8125/claude-work` / 이미 받았으면: claude-work 폴더에서 `git pull`
-2. `stock-simun.bat` 더블클릭
-3. Claude Code에서 claude-work 폴더를 열고 "모의투자 이어서 하자"라고 말하면 `CLAUDE.md`를 읽고 이어서 작업합니다.
+그 PC의 Claude Code에 아래 문장을 그대로 붙여넣으면 설치부터 실행까지 알아서 해줍니다.
+
+```
+https://github.com/leeks8125/claude-work 저장소의 CLAUDE.md를 읽고 주식 모의투자 설치해줘
+```
+
+(이미 claude-work 폴더를 연 상태라면 "설치해줘"만 말해도 됩니다.)
 
 ## 기능
 - 인기 종목 버튼(AAPL, NVDA, TSLA, SPY…) 또는 티커 입력으로 종목 보기 + 가격 그래프(1개월~5년)

@@ -35,3 +35,29 @@ The old per-project repos (`leeks8125/lunch-picker`, `lotto-analysis`, `pension-
 3. Pages rebuilds within 1–2 minutes. Check with `gh api repos/leeks8125/claude-work/pages/builds/latest --jq .status` until it reports `built`.
 4. Open the live URL with a cache-busting query (`?v=<random>`).
 5. The repo is tagged with the GitHub topic `claude-work`. Keep that topic.
+
+## When the owner says "설치해줘" on a new PC (stock-sim setup)
+Run the whole setup without asking for each step. Then report in Korean what was done.
+1. **Tools**: check `git --version` and `python --version` (3.10+).
+   - If either is missing, install it with winget: `winget install --id Git.Git -e` / `winget install --id Python.Python.3.13 -e`.
+   - Reopen the shell, or add the install path to PATH.
+   - Git 2.52 crashed on the original PC, so upgrade any 2.52.x with `winget upgrade --id Git.Git`.
+2. **Code**:
+   - If `C:\Users\Claude\Project\claude-work` exists, run `git pull` there.
+   - Otherwise run `git clone https://github.com/leeks8125/claude-work C:\Users\Claude\Project\claude-work`.
+   - If `C:\Users\Claude` can't be created, ask the owner where to put it.
+3. **Git identity**: if `git config --global user.name` is empty, set the name to `leeks8125`. Ask the owner for the email; don't guess it.
+4. **GitHub login, needed to push**:
+   - Install the GitHub CLI if missing: `winget install --id GitHub.cli -e`.
+   - Ask the owner to run `gh auth login` themselves (browser login), then run `gh auth setup-git`.
+5. **Packages**:
+   - `python -m pip install --user -r stock-sim/requirements.txt`
+   - Dev tools: `python -m pip install --user playwright`. Playwright uses the installed Edge through `channel="msedge"`, so no browser download is needed.
+6. **Verify**:
+   - Run the AppTest check from `stock-sim/CLAUDE.md`: buy, sell, oversell, bad ticker. Back up and restore any `data/portfolio.json`.
+   - Start the app in the background: `python -m streamlit run app.py --server.headless true --server.address localhost` from `stock-sim/`.
+   - Confirm http://localhost:8501 responds, then open it in the browser.
+7. Tell the owner:
+   - Trades (`data/portfolio.json`) are separate on each PC.
+   - Next time they can double-click `stock-sim\run.bat` or say "모의투자 열어줘".
+   - Next steps on the roadmap are in `stock-sim/CLAUDE.md`.
