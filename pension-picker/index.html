@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>연금복권 번호 뽑기</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --text: #191919;
+    --muted: #666666;
+    --border: #e4e6ea;
+    --accent: #6a4ce2;
+    --accent-ink: #ffffff;
+    --chip: #f0edfc;
+    --good-bg: #e7f6ea;
+    --good-ink: #006c10;
+    --warn-bg: #fff6e0;
+    --warn-ink: #7a4b00;
+    --digit: #2b2f36;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --bg: #121212; --surface: #191919; --text: #efefef; --muted: #9c9c9c;
+      --border: #2e2e2e; --accent: #9887ef; --accent-ink: #121212; --chip: #26213d;
+      --good-bg: #16301b; --good-ink: #4cc760; --warn-bg: #3a2e12; --warn-ink: #f5c86a;
+      --digit: #3a3f48;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #121212; --surface: #191919; --text: #efefef; --muted: #9c9c9c;
+    --border: #2e2e2e; --accent: #9887ef; --accent-ink: #121212; --chip: #26213d;
+    --good-bg: #16301b; --good-ink: #4cc760; --warn-bg: #3a2e12; --warn-ink: #f5c86a;
+    --digit: #3a3f48;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.6;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  .lead { color: var(--muted); margin: 0 0 24px; }
+  h2 { font-size: 19px; margin: 0 0 4px; }
+  .desc { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+  section {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 22px; margin-bottom: 18px;
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .row > .k { font-size: 14px; color: var(--muted); width: 56px; flex: none; }
+  .chip {
+    border: 2px solid var(--chip); background: var(--chip); color: var(--text);
+    border-radius: 999px; padding: 6px 13px; font-size: 14px; cursor: pointer; font-family: inherit;
+  }
+  .chip.on { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+  select, input[type=text] {
+    padding: 7px 10px; font-size: 14px; font-family: inherit;
+    border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text);
+  }
+  .btn {
+    border: none; border-radius: 10px; padding: 12px 18px; font-size: 16px; font-weight: 700;
+    background: var(--accent); color: var(--accent-ink); cursor: pointer; font-family: inherit;
+  }
+  .btn.ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); padding: 10px 16px; font-size: 15px; }
+  .btn.small { padding: 6px 10px; font-size: 13px; font-weight: 600; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+
+  .tickets { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+  .ticket {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px;
+  }
+  .ticket .label { font-weight: 800; color: var(--muted); width: 16px; }
+  .jo {
+    font-weight: 800; font-size: 15px; padding: 4px 10px; border-radius: 8px;
+    background: var(--accent); color: var(--accent-ink); white-space: nowrap;
+  }
+  .digits { display: flex; gap: 4px; }
+  .digit {
+    width: 32px; height: 38px; border-radius: 8px; background: var(--digit); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 18px; font-variant-numeric: tabular-nums;
+  }
+  .digit.hit { outline: 3px solid var(--good-ink); outline-offset: -3px; }
+  .ticket .spacer { flex: 1; }
+  .ticket .result { font-size: 14px; font-weight: 700; }
+  .ticket .result.win { color: var(--good-ink); }
+  .ticket .result.lose { color: var(--muted); font-weight: 500; }
+
+  .notice { margin-top: 14px; padding: 12px 14px; border-radius: 10px; font-size: 14px; background: var(--warn-bg); color: var(--warn-ink); }
+  .saved-group { margin-top: 14px; }
+  .saved-group h3 { font-size: 15px; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .checker { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 10px; font-size: 14px; }
+  .checker input { width: 100px; letter-spacing: 2px; font-variant-numeric: tabular-nums; }
+  .empty { color: var(--muted); font-size: 14px; }
+  .summary { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--good-bg); color: var(--good-ink); font-size: 14px; font-weight: 700; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  td.r, th.r { text-align: right; white-space: nowrap; }
+  .table-scroll { overflow-x: auto; }
+  ul.facts { padding-left: 20px; margin: 0; font-size: 14px; }
+  ul.facts li { margin-bottom: 6px; }
+  footer { color: var(--muted); font-size: 13px; text-align: center; margin-top: 20px; }
+  .mode-tag { font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+  /* 분석 차트 */
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px 20px; margin-top: 8px; }
+  .chart { position: relative; }
+  .chart h3 { font-size: 14px; margin: 0 0 2px; display: flex; justify-content: space-between; gap: 8px; }
+  .chart h3 .stat { font-weight: 500; color: var(--muted); font-size: 12px; }
+  .chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .chart .grid { stroke: var(--border); stroke-width: 1; }
+  .chart .axis-text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+  .chart .bar { fill: var(--accent); }
+  .chart .hit { fill: transparent; }
+  .chart .ref { stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 5 4; }
+  .chart .val { fill: var(--text); font-size: 11px; font-weight: 700; }
+  .tip {
+    position: absolute; pointer-events: none; background: var(--text); color: var(--surface);
+    font-size: 12px; padding: 5px 9px; border-radius: 8px; white-space: nowrap;
+    transform: translate(-50%, -110%); opacity: 0; transition: opacity .1s; z-index: 2;
+  }
+  .verdict { margin-top: 16px; padding: 14px; border-radius: 10px; background: var(--chip); font-size: 14px; }
+  details { margin-top: 10px; font-size: 14px; }
+  summary { cursor: pointer; color: var(--accent); }
+  @media (max-width: 420px) {
+    section { padding: 16px; }
+    .digit { width: 28px; height: 34px; font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>💰 연금복권 번호 뽑기</h1>
+  <p class="lead">연금복권720+ 번호를 무작위로 뽑고, 추첨 후에는 당첨 여부를 바로 확인해요.</p>
+
+  <!-- 번호 뽑기 -->
+  <section>
+    <h2>번호 뽑기</h2>
+    <p class="desc">조(1~5)와 6자리 숫자를 진짜 무작위 난수로 뽑습니다.</p>
+
+    <div class="row"><span class="k">회차</span><span id="drawChips"></span></div>
+    <div class="row"><span class="k">방식</span>
+      <button class="chip on" data-mode="random">완전 무작위</button>
+      <button class="chip" data-mode="hot">많이 나온 숫자 위주</button>
+      <button class="chip" data-mode="cold">적게 나온 숫자 위주</button>
+      <button class="chip" data-mode="top3">자리별 상위 3개 중에서</button>
+    </div>
+    <p class="desc" id="modeHelp"></p>
+    <div class="row"><span class="k">장 수</span>
+      <select id="count">
+        <option>1</option><option>2</option><option>3</option><option>4</option>
+        <option selected>5</option><option>6</option><option>8</option><option>10</option>
+      </select>
+    </div>
+    <div class="row"><span class="k">조</span>
+      <button class="chip on" data-jo="random">무작위</button>
+      <button class="chip" data-jo="spread">1~5조 고르게</button>
+      <button class="chip" data-jo="fixed">조 고정</button>
+      <select id="fixedJo" hidden>
+        <option value="1">1조</option><option value="2">2조</option><option value="3">3조</option>
+        <option value="4">4조</option><option value="5">5조</option>
+      </select>
+      <button class="chip" data-jo="all">모든 조</button>
+    </div>
+    <p class="desc" id="joHelp"></p>
+
+    <div class="actions">
+      <button class="btn" id="gen">번호 뽑기</button>
+      <button class="btn ghost" id="save">이 번호 저장하기</button>
+    </div>
+    <div class="tickets" id="tickets"></div>
+    <div class="notice">
+      판매점에서는 이미 인쇄된 복권 중에서 고르는 방식이라 <b>원하는 번호를 지정할 수 없어요.</b>
+      이 번호 그대로 사려면 동행복권 <b>인터넷 구매</b>에서 직접 입력하세요.
+    </div>
+  </section>
+
+  <!-- 분석 -->
+  <section>
+    <h2>역대 당첨번호 분석</h2>
+    <p class="desc" id="anaDesc"></p>
+    <div class="charts" id="charts"></div>
+    <div class="verdict" id="anaVerdict"></div>
+    <details>
+      <summary>'분석 모드'로 뽑으면 당첨 확률이 올라가나요?</summary>
+      <p class="desc" style="margin-top:8px">
+        아니요. 추첨 기계는 지난 결과를 기억하지 못해서, 다음 회차에 어떤 숫자가 나올 확률도 자리마다 10%로 같습니다.
+        위 그래프의 들쭉날쭉함은 통계 검정으로 봐도 <b>공정한 추첨에서 자연스럽게 생기는 정도</b>예요.
+        로또 분석기에서 1,253회로 백테스트했을 때도 '많이 나온 번호', '적게 나온 번호' 전략 모두 무작위와 성적이 같았습니다.
+        분석 모드는 '분석해서 고른 번호'의 재미를 위한 기능이에요.
+      </p>
+    </details>
+  </section>
+
+  <!-- 내 번호 & 당첨 확인 -->
+  <section>
+    <h2>내 번호 · 당첨 확인</h2>
+    <p class="desc">저장한 번호는 이 브라우저에 남아요. 추첨(매주 목요일 저녁 7시쯤) 후 당첨번호를 넣으면 등수를 계산합니다.</p>
+    <div id="saved"></div>
+  </section>
+
+  <!-- 당첨금 & 확률 -->
+  <section>
+    <h2>등수별 당첨금과 확률 (1장 기준)</h2>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>등수</th><th>조건</th><th>당첨금 (세전)</th><th class="r">확률</th></tr></thead>
+        <tbody>
+          <tr><td>1등</td><td>조 + 6자리 모두</td><td>월 700만 원 × 20년</td><td class="r">1 / 5,000,000</td></tr>
+          <tr><td>2등</td><td>6자리 모두 (조는 다름)</td><td>월 100만 원 × 10년</td><td class="r">1 / 1,250,000</td></tr>
+          <tr><td>3등</td><td>끝 5자리</td><td>100만 원</td><td class="r">1 / 111,111</td></tr>
+          <tr><td>4등</td><td>끝 4자리</td><td>10만 원</td><td class="r">1 / 11,111</td></tr>
+          <tr><td>5등</td><td>끝 3자리</td><td>5만 원</td><td class="r">1 / 1,111</td></tr>
+          <tr><td>6등</td><td>끝 2자리</td><td>5천 원</td><td class="r">1 / 111</td></tr>
+          <tr><td>7등</td><td>끝 1자리</td><td>1천 원</td><td class="r">1 / 11</td></tr>
+          <tr><td>보너스</td><td>보너스 번호 6자리 (조 무관)</td><td>월 100만 원 × 10년</td><td class="r">1 / 1,000,000</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="desc" style="margin-top:10px">3~7등은 1등 번호와 <b>뒤에서부터</b> 몇 자리가 같은지로 정해지고, 더 높은 등수 하나만 받아요. 당첨금과 규칙은 바뀔 수 있으니 동행복권에서 확인하세요.</p>
+  </section>
+
+  <!-- 알아두면 좋은 점 -->
+  <section>
+    <h2>알아두면 좋은 점</h2>
+    <ul class="facts">
+      <li><b>어떤 번호든 확률은 같아요.</b> 자리마다 0~9를 따로 뽑기 때문에 <code>000000</code>도 <code>583921</code>도 똑같이 100만분의 1이에요.</li>
+      <li><b>로또와 달리 당첨금을 나눠 갖지 않아요.</b> 정해진 금액을 당첨자 각자 받기 때문에 '남들이 덜 고르는 번호'를 고를 이유가 없어요.</li>
+      <li><b>'모든 조'로 사면</b> 같은 6자리로 1~5조를 다 사는 거라(5,000원), 6자리를 맞히면 1등 1장 + 2등 4장을 함께 받아요.</li>
+      <li>번호 분석으로 확률을 높일 수는 없어요. 재미로, 부담 없는 금액만 즐기세요.</li>
+    </ul>
+  </section>
+
+  <footer>재미용 번호 생성기입니다. 정확한 당첨번호와 규칙은 동행복권에서 확인하세요.</footer>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const rnd = n => crypto.getRandomValues(new Uint32Array(1))[0] % n; // 0 ~ n-1 (n이 작아 편향 무시 가능)
+  const rand01 = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+
+  // ================= 역대 통계 (동행복권 연금복권720+ 당첨번호 통계 화면에서 옮겨 적음) =================
+  const STATS = {
+    source: "동행복권 연금복권720+ › 통계 › 당첨번호 통계 (보너스 제외, 2026-12-08 확인)",
+    draws: 328,
+    jo: [67, 56, 69, 73, 63],                                   // 1조 ~ 5조
+    pos: {                                                      // 자리별 0~9 출현 횟수
+      "십만": [32, 34, 30, 27, 39, 34, 30, 28, 38, 36],
+      "만":   [36, 34, 21, 42, 44, 33, 31, 32, 28, 27],
+      "천":   [29, 34, 33, 24, 31, 34, 37, 34, 34, 38],
+      "백":   [33, 34, 37, 44, 21, 37, 26, 30, 31, 35],
+      "십":   [25, 38, 36, 37, 30, 32, 32, 36, 38, 24],
+      "일":   [33, 29, 33, 36, 22, 31, 38, 39, 36, 31],
+    },
+  };
+  const POS_NAMES = Object.keys(STATS.pos);
+  const chi2 = c => { const e = c.reduce((a, b) => a + b, 0) / c.length; return c.reduce((s, x) => s + (x - e) ** 2 / e, 0); };
+  const CHI_CRIT = { 4: 9.49, 9: 16.92 }; // 유의수준 5% 기준값
+
+  // ================= 뽑는 방식 =================
+  let pickMode = "random";
+  const MODE_HELP = {
+    random: "자리마다 0~9를 똑같은 확률로 뽑아요. 판매점 자동과 같은 방식이에요.",
+    hot: "자리별로 역대에 많이 나온 숫자일수록 더 잘 뽑히게 해요. (조도 많이 나온 조 위주)",
+    cold: "자리별로 역대에 적게 나온 숫자일수록 더 잘 뽑히게 해요. '이제 나올 때가 됐다'는 방식이에요.",
+    top3: "자리마다 가장 많이 나온 숫자 3개 중에서만 골라요. (조는 상위 2개 중에서)",
+  };
+  const MODE_LABEL = { random: "무작위", hot: "많이 나온 숫자", cold: "적게 나온 숫자", top3: "상위 3개" };
+
+  function weightedPick(counts, mode) {
+    let w;
+    if (mode === "hot") w = counts.map(c => c ** 4);            // 많이 나온 숫자 가중
+    else if (mode === "cold") w = counts.map(c => (1 / c) ** 4); // 적게 나온 숫자 가중
+    else if (mode === "top3" || mode === "top2") {
+      const k = mode === "top3" ? 3 : 2;
+      const cut = [...counts].sort((a, b) => b - a)[k - 1];
+      w = counts.map(c => c >= cut ? 1 : 0);                    // 상위 k개 (동점 포함)
+    } else w = counts.map(() => 1);
+    const total = w.reduce((a, b) => a + b, 0);
+    let r = rand01() * total;
+    for (let i = 0; i < w.length; i++) { r -= w[i]; if (r < 0) return i; }
+    return w.length - 1;
+  }
+  const newDigits = () => POS_NAMES.map(p => weightedPick(STATS.pos[p], pickMode)).join("");
+  const pickJo = () => weightedPick(STATS.jo, pickMode === "top3" ? "top2" : pickMode) + 1;
+
+  document.querySelectorAll("[data-mode]").forEach(b => {
+    b.onclick = () => {
+      pickMode = b.dataset.mode;
+      document.querySelectorAll("[data-mode]").forEach(c => c.classList.toggle("on", c === b));
+      $("modeHelp").textContent = MODE_HELP[pickMode];
+    };
+  });
+  $("modeHelp").textContent = MODE_HELP.random;
+
+  // ================= 추첨일 (매주 목요일 19시경) =================
+  function upcomingThursdays() {
+    const now = new Date();
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    let add = (4 - d.getDay() + 7) % 7;               // 4 = 목요일
+    if (add === 0 && now.getHours() >= 19) add = 7;   // 목요일 저녁 이후면 다음 주
+    const first = new Date(d); first.setDate(d.getDate() + add);
+    const second = new Date(first); second.setDate(first.getDate() + 7);
+    return [first, second];
+  }
+  const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const pretty = s => { const [, m, d] = s.split("-").map(Number); return `${m}월 ${d}일(목)`; };
+
+  const DRAWS = upcomingThursdays().map(ymd);
+  let drawDate = DRAWS[0];
+  const drawChips = $("drawChips");
+  DRAWS.forEach((d, i) => {
+    const b = document.createElement("button");
+    b.className = "chip" + (i === 0 ? " on" : "");
+    b.textContent = `${i === 0 ? "이번" : "다음"} 추첨 · ${pretty(d)}`;
+    b.onclick = () => {
+      drawDate = d;
+      drawChips.querySelectorAll(".chip").forEach(c => c.classList.toggle("on", c === b));
+    };
+    drawChips.appendChild(b);
+  });
+
+  // ================= 조 선택 방식 =================
+  let joMode = "random";
+  const JO_HELP = {
+    random: "장마다 조를 무작위로 정해요.",
+    spread: "1조부터 5조까지 돌아가며 고르게 나눠요. (순서는 섞임)",
+    fixed: "모든 장을 선택한 조로 뽑아요.",
+    all: "같은 6자리 번호로 1~5조를 모두 사는 방식이에요. 5장이 한 세트라 장 수를 5장 단위로 맞춰요. (5장 → 1세트, 10장 → 2세트)",
+  };
+  document.querySelectorAll("[data-jo]").forEach(b => {
+    b.onclick = () => {
+      joMode = b.dataset.jo;
+      document.querySelectorAll("[data-jo]").forEach(c => c.classList.toggle("on", c === b));
+      $("fixedJo").hidden = joMode !== "fixed";
+      $("joHelp").textContent = JO_HELP[joMode];
+    };
+  });
+  $("joHelp").textContent = JO_HELP.random;
+
+  // ================= 번호 뽑기 =================
+  let current = []; // [{ jo, digits }]
+
+  function generate() {
+    const n = Number($("count").value);
+    const list = [];
+    if (joMode === "all") {
+      const sets = Math.max(1, Math.round(n / 5)) ;
+      for (let s = 0; s < sets; s++) {
+        const dg = newDigits();
+        for (let jo = 1; jo <= 5; jo++) list.push({ jo, digits: dg, set: s, mode: pickMode });
+      }
+    } else {
+      // 조 고르게: 1~5를 반복해서 채운 뒤 섞기
+      const spread = Array.from({ length: n }, (_, i) => (i % 5) + 1);
+      for (let i = spread.length - 1; i > 0; i--) { const j = rnd(i + 1); [spread[i], spread[j]] = [spread[j], spread[i]]; }
+      const used = new Set();
+      for (let i = 0; i < n; i++) {
+        const jo = joMode === "fixed" ? Number($("fixedJo").value) : joMode === "spread" ? spread[i] : pickJo();
+        let dg, tries = 0;
+        do { dg = newDigits(); } while (used.has(jo + dg) && ++tries < 200); // 같은 조+번호 중복 방지
+        used.add(jo + dg);
+        list.push({ jo, digits: dg, mode: pickMode });
+      }
+    }
+    current = list;
+    renderCurrent();
+  }
+
+  function rerollOne(i) {
+    const t = current[i];
+    if (t.set != null) {
+      // '모든 조' 세트는 5장을 함께 바꿈
+      const dg = newDigits();
+      current.forEach(c => { if (c.set === t.set) { c.digits = dg; c.mode = pickMode; } });
+    } else {
+      const taken = new Set(current.map(c => c.jo + c.digits));
+      let dg, tries = 0;
+      do { dg = newDigits(); } while (taken.has(t.jo + dg) && ++tries < 200);
+      t.digits = dg;
+      t.mode = pickMode;
+    }
+    renderCurrent();
+  }
+
+  function ticketEl(t, label, opts = {}) {
+    const row = document.createElement("div");
+    row.className = "ticket";
+    const l = document.createElement("span"); l.className = "label"; l.textContent = label;
+    const jo = document.createElement("span"); jo.className = "jo"; jo.textContent = `${t.jo}조`;
+    const ds = document.createElement("div"); ds.className = "digits";
+    [...t.digits].forEach((c, k) => {
+      const d = document.createElement("div");
+      d.className = "digit" + (opts.hits && opts.hits[k] ? " hit" : "");
+      d.textContent = c;
+      ds.appendChild(d);
+    });
+    row.append(l, jo, ds);
+    if (opts.showMode && t.mode) {
+      const mt = document.createElement("span"); mt.className = "mode-tag"; mt.textContent = MODE_LABEL[t.mode];
+      row.appendChild(mt);
+    }
+    const sp = document.createElement("span"); sp.className = "spacer"; row.appendChild(sp);
+    if (opts.result) {
+      const r = document.createElement("span");
+      r.className = "result " + (opts.result.win ? "win" : "lose");
+      r.textContent = opts.result.text;
+      row.appendChild(r);
+    }
+    if (opts.button) row.appendChild(opts.button);
+    return row;
+  }
+
+  function renderCurrent() {
+    const box = $("tickets");
+    box.innerHTML = "";
+    current.forEach((t, i) => {
+      const b = document.createElement("button");
+      b.className = "btn ghost small";
+      b.textContent = t.set != null ? "이 세트 다시" : "다시 뽑기";
+      b.onclick = () => rerollOne(i);
+      box.appendChild(ticketEl(t, String.fromCharCode(65 + (i % 26)), { button: b, showMode: true }));
+    });
+  }
+
+  $("gen").onclick = generate;
+
+  // ================= 저장 =================
+  const KEY = "pension-saved";
+  const loadSaved = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
+  const storeSaved = s => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
+  let saved = loadSaved(); // { "2026-12-10": { tickets: [{jo,digits}], win: {jo, digits, bonus} } }
+
+  $("save").onclick = () => {
+    if (!current.length) return;
+    const g = saved[drawDate] || { tickets: [] };
+    const have = new Set(g.tickets.map(t => t.jo + t.digits));
+    current.forEach(t => { if (!have.has(t.jo + t.digits)) g.tickets.push({ jo: t.jo, digits: t.digits }); });
+    saved[drawDate] = g;
+    storeSaved(saved);
+    renderSaved();
+    $("save").textContent = "저장했어요 ✓";
+    setTimeout(() => $("save").textContent = "이 번호 저장하기", 1500);
+  };
+
+  // ================= 당첨 확인 =================
+  // win: { jo: 1~5, digits: "123456", bonus: "654321" }
+  function rankOf(t, win) {
+    if (!win || !/^\d{6}$/.test(win.digits || "")) return null;
+    if (t.digits === win.digits) {
+      return t.jo === Number(win.jo)
+        ? { rank: 1, text: "🎉 1등 (월 700만 원 × 20년)" }
+        : { rank: 2, text: "🎉 2등 (월 100만 원 × 10년)" };
+    }
+    if (/^\d{6}$/.test(win.bonus || "") && t.digits === win.bonus) return { rank: 8, text: "🎉 보너스 (월 100만 원 × 10년)" };
+    let k = 0; // 뒤에서부터 같은 자리 수
+    while (k < 6 && t.digits[5 - k] === win.digits[5 - k]) k++;
+    const table = { 5: "3등 (100만 원)", 4: "4등 (10만 원)", 3: "5등 (5만 원)", 2: "6등 (5천 원)", 1: "7등 (1천 원)" };
+    return k > 0 ? { rank: 8 - k, text: "🎉 " + table[k], tail: k } : { rank: 0, text: "낙첨" };
+  }
+  const PRIZE_WON = { 3: 1000000, 4: 100000, 5: 50000, 6: 5000, 7: 1000 };
+
+  function renderSaved() {
+    const box = $("saved");
+    box.innerHTML = "";
+    const dates = Object.keys(saved).sort().reverse();
+    if (!dates.length) {
+      box.innerHTML = `<p class="empty">아직 저장한 번호가 없어요. 위에서 번호를 뽑고 '이 번호 저장하기'를 눌러 보세요.</p>`;
+      return;
+    }
+    dates.forEach(date => {
+      const g = saved[date];
+      const wrap = document.createElement("div");
+      wrap.className = "saved-group";
+
+      const h = document.createElement("h3");
+      h.textContent = `${pretty(date)} 추첨 · ${g.tickets.length}장`;
+      const del = document.createElement("button");
+      del.className = "btn ghost small";
+      del.textContent = "이 회차 삭제";
+      del.onclick = () => { if (confirm(`${pretty(date)} 번호를 모두 지울까요?`)) { delete saved[date]; storeSaved(saved); renderSaved(); } };
+      h.appendChild(del);
+      wrap.appendChild(h);
+
+      // 당첨번호 입력
+      const ck = document.createElement("div");
+      ck.className = "checker";
+      const win = g.win || {};
+      const joSel = document.createElement("select");
+      [1, 2, 3, 4, 5].forEach(j => { const o = document.createElement("option"); o.value = j; o.textContent = `${j}조`; if (Number(win.jo) === j) o.selected = true; joSel.appendChild(o); });
+      const mk = (ph, val) => { const i = document.createElement("input"); i.type = "text"; i.inputMode = "numeric"; i.maxLength = 6; i.placeholder = ph; i.value = val || ""; return i; };
+      const dIn = mk("1등 6자리", win.digits);
+      const bIn = mk("보너스 6자리", win.bonus);
+      const go = document.createElement("button");
+      go.className = "btn small";
+      go.textContent = "당첨 확인";
+      go.onclick = () => {
+        const digits = dIn.value.replace(/\D/g, ""), bonus = bIn.value.replace(/\D/g, "");
+        if (digits.length !== 6) { alert("1등 번호 6자리를 입력해 주세요."); return; }
+        g.win = { jo: Number(joSel.value), digits, bonus: bonus.length === 6 ? bonus : "" };
+        storeSaved(saved);
+        renderSaved();
+      };
+      const lab = document.createElement("span"); lab.textContent = "당첨번호:";
+      ck.append(lab, joSel, dIn, bIn, go);
+      wrap.appendChild(ck);
+
+      // 저장한 표
+      let won = 0, big = 0;
+      g.tickets.forEach((t, i) => {
+        const r = rankOf(t, g.win);
+        let hits = null;
+        if (r && r.rank === 1 || r && r.rank === 2) hits = [1, 1, 1, 1, 1, 1];
+        else if (r && r.tail) hits = [0, 0, 0, 0, 0, 0].map((_, k) => k >= 6 - r.tail ? 1 : 0);
+        if (r && PRIZE_WON[r.rank]) won += PRIZE_WON[r.rank];
+        if (r && (r.rank === 1 || r.rank === 2 || r.rank === 8)) big++;
+        const rm = document.createElement("button");
+        rm.className = "btn ghost small";
+        rm.textContent = "삭제";
+        rm.onclick = () => { g.tickets.splice(i, 1); if (!g.tickets.length) delete saved[date]; storeSaved(saved); renderSaved(); };
+        wrap.appendChild(ticketEl(t, String(i + 1), {
+          hits,
+          result: r ? { win: r.rank > 0, text: r.text } : null,
+          button: rm,
+        }));
+      });
+      if (g.win) {
+        const s = document.createElement("div");
+        s.className = "summary";
+        s.textContent = big
+          ? `🎉 연금형 당첨이 ${big}장 있어요! 동행복권에서 꼭 확인하세요.` + (won ? ` (그 외 당첨금 ${won.toLocaleString()}원)` : "")
+          : won ? `이번 회차 당첨금 합계 ${won.toLocaleString()}원 (산 금액 ${(g.tickets.length * 1000).toLocaleString()}원)` : `이번 회차는 아쉽게도 낙첨이에요. (산 금액 ${(g.tickets.length * 1000).toLocaleString()}원)`;
+        if (!big && !won) { s.style.background = "var(--chip)"; s.style.color = "var(--text)"; }
+        wrap.appendChild(s);
+      }
+      box.appendChild(wrap);
+    });
+  }
+
+  // ================= 분석 화면 =================
+  function barChart(el, cfg) {
+    const W = 300, H = 150, m = { t: 16, r: 6, b: 20, l: 28 };
+    const iw = W - m.l - m.r, ih = H - m.t - m.b, n = cfg.data.length, step = iw / n;
+    const bw = Math.min(22, step - 2);
+    const y = v => m.t + ih - (v - cfg.yMin) / (cfg.yMax - cfg.yMin) * ih;
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", cfg.title);
+    const add = (tag, attrs, text) => {
+      const e = document.createElementNS(NS, tag);
+      for (const k in attrs) e.setAttribute(k, attrs[k]);
+      if (text != null) e.textContent = text;
+      svg.appendChild(e); return e;
+    };
+    [cfg.yMin, (cfg.yMin + cfg.yMax) / 2, cfg.yMax].forEach(v => {
+      add("line", { class: "grid", x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) });
+      add("text", { class: "axis-text", x: m.l - 5, y: y(v) + 4, "text-anchor": "end" }, v);
+    });
+    const tip = document.createElement("div"); tip.className = "tip"; el.appendChild(tip);
+    const base = y(cfg.yMin);
+    const max = Math.max(...cfg.data.map(d => d.value)), min = Math.min(...cfg.data.map(d => d.value));
+    cfg.data.forEach((d, i) => {
+      const cx = m.l + step * i + step / 2, top = y(d.value), r = Math.min(4, bw / 2), x0 = cx - bw / 2;
+      add("path", { class: "bar", d: `M${x0},${base} V${top + r} Q${x0},${top} ${x0 + r},${top} H${x0 + bw - r} Q${x0 + bw},${top} ${x0 + bw},${top + r} V${base} Z` });
+      // 최댓값·최솟값에만 숫자 표시
+      if (d.value === max || d.value === min) add("text", { class: "val", x: cx, y: top - 4, "text-anchor": "middle" }, d.value);
+      add("text", { class: "axis-text", x: cx, y: base + 14, "text-anchor": "middle" }, d.label);
+      const hit = add("rect", { class: "hit", x: m.l + step * i, y: m.t, width: step, height: ih });
+      hit.addEventListener("mouseenter", () => {
+        tip.textContent = d.tip;
+        const rect = svg.getBoundingClientRect(), sc = rect.width / W;
+        tip.style.left = `${Math.min(Math.max(cx * sc, 70), rect.width - 70)}px`;
+        tip.style.top = `${top * sc + svg.offsetTop}px`;
+        tip.style.opacity = 1;
+      });
+      hit.addEventListener("mouseleave", () => tip.style.opacity = 0);
+    });
+    add("line", { class: "ref", x1: m.l, x2: W - m.r, y1: y(cfg.ref), y2: y(cfg.ref) });
+    add("line", { stroke: "var(--muted)", "stroke-width": 1, x1: m.l, x2: W - m.r, y1: base, y2: base });
+    el.appendChild(svg);
+  }
+
+  (function renderAnalysis() {
+    const N = STATS.draws;
+    $("anaDesc").innerHTML =
+      `역대 <b>${N}회</b>의 1등 당첨번호를 자리별로 셌어요. 공정하다면 조는 평균 ${(N / 5).toFixed(1)}회, ` +
+      `숫자는 자리마다 평균 ${(N / 10).toFixed(1)}회씩 나와야 해요. 점선이 그 기대값이에요. 출처: ${STATS.source}`;
+    const box = $("charts");
+    const groups = [
+      { title: "조", counts: STATS.jo, labels: [1, 2, 3, 4, 5].map(j => `${j}조`), df: 4 },
+      ...POS_NAMES.map(p => ({ title: `${p}의 자리`, counts: STATS.pos[p], labels: [...Array(10).keys()].map(String), df: 9 })),
+    ];
+    let maxChi = 0, maxName = "";
+    groups.forEach(g => {
+      const c = chi2(g.counts);
+      if (c / CHI_CRIT[g.df] > maxChi) { maxChi = c / CHI_CRIT[g.df]; maxName = g.title; }
+      const wrap = document.createElement("div");
+      wrap.className = "chart";
+      const h = document.createElement("h3");
+      h.innerHTML = `<span>${g.title}</span><span class="stat">검정값 ${c.toFixed(1)} / 기준 ${CHI_CRIT[g.df]}</span>`;
+      wrap.appendChild(h);
+      const exp = N / g.counts.length;
+      barChart(wrap, {
+        title: `${g.title} 출현 횟수`,
+        data: g.counts.map((v, i) => ({ label: g.labels[i], value: v, tip: `${g.labels[i]}: ${v}회 (기대값 ${exp.toFixed(1)})` })),
+        yMin: 0, yMax: g.df === 4 ? 80 : 50, ref: exp,
+      });
+      box.appendChild(wrap);
+    });
+    $("anaVerdict").innerHTML =
+      `<b>결론:</b> 조와 6개 자리 <b>모두</b> 검정값이 기준값보다 작아요. ` +
+      `예를 들어 만의 자리에서 4는 44회, 2는 21회로 두 배 넘게 차이 나 보이지만, ` +
+      `${N}회 정도의 추첨에서는 <b>공정해도 충분히 생길 수 있는 차이</b>예요. ` +
+      `가장 기준에 가까웠던 '${maxName}'도 기준값의 ${Math.round(maxChi * 100)}% 수준입니다.`;
+  })();
+
+  renderSaved();
+  generate();
+</script>
+</body>
+</html>
