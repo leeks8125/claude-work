@@ -16,7 +16,7 @@ A single static page (`index.html`, vanilla JS, no build step) that shows ranked
   - Text Search only allows a rectangle `locationRestriction`, so the code searches the bounding box and drops results outside the radius. It fetches up to 3 pages of 20 via `nextPageToken`; each page is 1 request.
   - "평점순" uses a Bayesian-adjusted score: prior 4.0, m = 30. This stops a place with three 5.0 reviews from ranking first.
 - **Map display**: Kakao Maps JS SDK. It is used only for the map, circle and markers. Kakao provides no ratings, which is why Google is used for data.
-- **Filters**: radius (300m to 3km, saved in localStorage), price per person (buckets based on Google `priceRange.startPrice`, falling back to `priceLevel`; ~2만 / 2~3만 / 3~5만 / 5만~ / no info; fetched in the same request, at no extra cost), category chips, "hide places with fewer than 10 reviews", and "exclude event venues". Event venues are buffets, banquet and wedding halls, and catering, but 한식뷔페 is always kept, as the owner requested.
+- **Filters**: radius (300m to 3km, saved in localStorage), price per person (buckets based on Google `priceRange.startPrice`, falling back to `priceLevel`; ~2만 / 2~3만 / 3~5만 / 5만~ / no info; by default only "~2만원" and "정보 없음" are on, as the owner asked; fetched in the same request, at no extra cost), category chips, "hide places with fewer than 10 reviews", and "exclude event venues". Event venues are buffets, banquet and wedding halls, and catering, but 한식뷔페 is always kept, as the owner requested.
 - **Cache**: results are stored in localStorage per rounded position and radius for 6 hours, to save Google quota.
 
 ## Files

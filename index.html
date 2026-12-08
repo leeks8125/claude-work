@@ -257,7 +257,7 @@
   let shown = PAGE;
   let hideFew = true;
   let includeEvent = false;
-  let selectedPrices = new Set(PRICE_BUCKETS.map(b => b.key));
+  let selectedPrices = new Set(["p1", "none"]); // 기본: ~2만원 + 정보 없음
   let map = null, circle = null, markers = [], activeId = null;
   let myPos = null, searching = false;
 
@@ -612,7 +612,7 @@
   // 가격대 버튼 (여러 개 선택 가능, 최소 하나는 선택)
   PRICE_BUCKETS.forEach(b => {
     const chip = document.createElement("button");
-    chip.className = "chip on";
+    chip.className = "chip" + (selectedPrices.has(b.key) ? " on" : "");
     chip.textContent = b.label;
     chip.onclick = () => {
       if (selectedPrices.has(b.key)) {
