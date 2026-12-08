@@ -13,6 +13,12 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
   - Don't commit it unless the owner explicitly asks to sync trades.
 - UI is in Korean. The price chart is an Altair single-series line (2px, hover tooltip and rule, no legend).
 - Popular-ticker buttons are laid out 5 per row.
+- Auto-refresh was added on 2026-12-08 at the owner's request. A segmented control offers 30초 / 1분 / 끄기, with 30초 as the default.
+  - Three `st.fragment(run_every=...)` blocks rerun on that timer: the summary metrics (with a "마지막 업데이트" time), the selected stock's price metric, and the holdings table.
+  - `evaluate()` reloads `portfolio.json` from disk, so the fragments show the latest trades.
+  - `quote()` is cached for only 15s.
+  - The price chart and the trade form are not inside fragments.
+- Before running AppTest, back up any real `data/portfolio.json`, because the test writes to it.
 
 ## History and decisions
 - 2026-12-08: the owner chose step ① "직접 만드는 모의투자" with US stocks (미장).
