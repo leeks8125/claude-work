@@ -32,7 +32,7 @@ A single static page (`index.html`, vanilla JS, no build step) that shows ranked
 - **Google Cloud**, project `lunch-picker`:
   - The API key is restricted to Places API (New).
   - Allowed HTTP referrers: `https://leeks8125.github.io/*` and `http://localhost:5500/*`.
-  - **SearchText is capped at 30 requests per day (about 10 searches of 3 pages)**. SearchNearby is no longer used. so usage stays inside the free monthly tier. Don't add features that multiply API calls (per-place detail calls, auto-refresh and similar) without telling the owner about the cost impact.
+  - **SearchText is capped at 30 requests per day (about 10 searches of 3 pages)**. This keeps usage inside the free monthly tier. SearchNearby is no longer used. Don't add features that multiply API calls (per-place detail calls, auto-refresh and similar) without telling the owner about the cost impact.
 - Any new host or port needs a new domain or referrer added in both consoles by the owner. Claude cannot operate these consoles.
 
 ## Workflow
