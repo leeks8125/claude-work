@@ -73,6 +73,9 @@
 
   .sort { display: flex; gap: 8px; margin-top: 12px; }
   .sort .chip { flex: 1; }
+  .radius { display: flex; align-items: center; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+  .radius span { font-size: 14px; color: var(--muted); margin-right: 4px; }
+  .radius .chip { padding: 6px 12px; }
   .toggle {
     display: flex; align-items: center; gap: 8px;
     margin-top: 12px; font-size: 14px; color: var(--muted); cursor: pointer;
@@ -121,11 +124,19 @@
 <body>
 <div class="wrap">
   <h1>🏆 내 주변 점심 맛집</h1>
-  <p class="sub">반경 1km 안의 맛집을 순위대로 보여드려요</p>
+  <p class="sub" id="sub">내 주변 맛집을 순위대로 보여드려요</p>
   <p class="status" id="status">준비 중...</p>
 
   <div class="card">
     <div id="map"></div>
+    <div class="radius">
+      <span>반경</span>
+      <button class="chip" data-radius="300">300m</button>
+      <button class="chip" data-radius="500">500m</button>
+      <button class="chip" data-radius="1000">1km</button>
+      <button class="chip" data-radius="2000">2km</button>
+      <button class="chip" data-radius="3000">3km</button>
+    </div>
     <div class="sort">
       <button class="chip on" data-sort="rank">🔥 인기순</button>
       <button class="chip" data-sort="dist">📍 가까운순</button>
@@ -149,7 +160,16 @@
 </div>
 
 <script>
-  const RADIUS = 1000;     // 미터
+  // 검색 반경 (미터). 고른 값은 브라우저에 저장해서 다음에도 유지
+  const RADIUS_OPTIONS = [300, 500, 1000, 2000, 3000];
+  const LEVEL = { 300: 3, 500: 4, 1000: 5, 2000: 6, 3000: 7 }; // 반경별 지도 확대 수준
+  let radius = (() => {
+    try {
+      const r = Number(localStorage.getItem("lunch-radius"));
+      return RADIUS_OPTIONS.includes(r) ? r : 1000;
+    } catch { return 1000; }
+  })();
+  const fmtRadius = r => r >= 1000 ? `${r / 1000}km` : `${r}m`;
   const PAGE = 10;         // 한 번에 보여줄 개수
 
   const EMOJI = {
@@ -166,6 +186,7 @@
   let includeEvent = false; // 행사용 식당 포함 여부
   let shown = PAGE;
   let map = null, markers = [], activeId = null;
+  let circle = null, myPos = null, searching = false;
 
   function setStatus(msg, warn = false) {
     $("status").textContent = msg;
@@ -258,9 +279,9 @@
     const el = $("map");
     el.classList.add("show");
     const center = new kakao.maps.LatLng(pos.lat, pos.lng);
-    map = new kakao.maps.Map(el, { center, level: 5 });
-    new kakao.maps.Circle({
-      map, center, radius: RADIUS,
+    map = new kakao.maps.Map(el, { center, level: LEVEL[radius] });
+    circle = new kakao.maps.Circle({
+      map, center, radius,
       strokeWeight: 2, strokeColor: "#ff7a45", strokeOpacity: .8,
       fillColor: "#ff7a45", fillOpacity: .06,
     });
@@ -309,6 +330,28 @@
   });
   $("more").onclick = () => { shown += PAGE; render(); };
 
+  // ---------- 반경 선택 ----------
+  function syncRadiusBtns() {
+    document.querySelectorAll("[data-radius]").forEach(b =>
+      b.classList.toggle("on", Number(b.dataset.radius) === radius));
+    $("sub").textContent = `반경 ${fmtRadius(radius)} 안의 맛집을 순위대로 보여드려요`;
+  }
+  document.querySelectorAll("[data-radius]").forEach(btn => {
+    btn.onclick = async () => {
+      const r = Number(btn.dataset.radius);
+      if (r === radius || searching) return;
+      radius = r;
+      try { localStorage.setItem("lunch-radius", String(r)); } catch {}
+      syncRadiusBtns();
+      if (!map || !myPos) return; // 아직 위치를 못 받았으면 다음 검색 때 적용
+      circle.setRadius(r);
+      map.setLevel(LEVEL[r]);
+      map.setCenter(new kakao.maps.LatLng(myPos.lat, myPos.lng));
+      await runSearch();
+    };
+  });
+  syncRadiusBtns();
+
   $("includeEvent").onchange = e => {
     includeEvent = e.target.checked;
     shown = PAGE;
@@ -320,7 +363,7 @@
   function updateCount() {
     const n = basePlaces().length;
     const hidden = places.length - n;
-    setStatus(`📍 내 주변 1km 안에서 맛집 ${n}곳을 찾았어요` +
+    setStatus(`📍 내 주변 ${fmtRadius(radius)} 안에서 맛집 ${n}곳을 찾았어요` +
       (hidden > 0 ? ` (행사용 식당 ${hidden}곳 제외)` : ""));
   }
 
@@ -387,7 +430,7 @@
     const ps = new kakao.maps.services.Places();
     const opts = {
       location: new kakao.maps.LatLng(pos.lat, pos.lng),
-      radius: RADIUS,
+      radius,
       sort: kakao.maps.services.SortBy.ACCURACY,
     };
     // 1순위: '맛집' 키워드 검색 (카카오 정확도·인기 순)
@@ -422,14 +465,24 @@
     } catch {
       return setStatus("위치 정보를 가져오지 못했어요. 브라우저의 위치 권한을 확인해 주세요.", true);
     }
+    myPos = pos;
     showMap(pos);
-    setStatus("주변 맛집을 찾는 중...");
-    places = await searchTasty(pos);
-    if (!places.length) {
-      return setStatus("반경 1km 안에서 맛집을 찾지 못했어요.", true);
-    }
+    await runSearch();
+  }
+
+  // 현재 반경으로 맛집 검색 후 화면 갱신
+  async function runSearch() {
+    searching = true;
+    setStatus(`반경 ${fmtRadius(radius)} 안의 맛집을 찾는 중...`);
+    activeId = null;
+    shown = PAGE;
+    places = await searchTasty(myPos);
+    searching = false;
     buildChips();
     render();
+    if (!basePlaces().length) {
+      return setStatus(`반경 ${fmtRadius(radius)} 안에서 맛집을 찾지 못했어요. 반경을 넓혀 보세요.`, true);
+    }
     updateCount();
   }
 
