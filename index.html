@@ -73,6 +73,11 @@
 
   .sort { display: flex; gap: 8px; margin-top: 12px; }
   .sort .chip { flex: 1; }
+  .toggle {
+    display: flex; align-items: center; gap: 8px;
+    margin-top: 12px; font-size: 14px; color: var(--muted); cursor: pointer;
+  }
+  .toggle input { width: 18px; height: 18px; accent-color: var(--accent); }
 
   .list { list-style: none; margin: 0; padding: 0; }
   .item {
@@ -125,6 +130,10 @@
       <button class="chip on" data-sort="rank">🔥 인기순</button>
       <button class="chip" data-sort="dist">📍 가까운순</button>
     </div>
+    <label class="toggle">
+      <input type="checkbox" id="includeEvent">
+      행사용 식당도 보기 (뷔페·한정식·연회장 등, 한식뷔페는 항상 표시)
+    </label>
   </div>
 
   <div class="card" id="filterCard" style="display:none">
@@ -154,6 +163,7 @@
   let places = [];          // 인기순(카카오 정확도 순)으로 저장
   let selected = new Set();
   let sortBy = "rank";
+  let includeEvent = false; // 행사용 식당 포함 여부
   let shown = PAGE;
   let map = null, markers = [], activeId = null;
 
@@ -163,8 +173,13 @@
   }
 
   // ---------- 목록 그리기 ----------
+  // 평소 점심으로 갈 수 있는 곳만 (체크박스를 켜면 행사용 식당도 포함)
+  function basePlaces() {
+    return places.filter(p => includeEvent || !p.event);
+  }
+
   function visiblePlaces() {
-    let list = places.filter(p => selected.has(p.cat));
+    let list = basePlaces().filter(p => selected.has(p.cat));
     if (sortBy === "dist") list = [...list].sort((a, b) => a.distance - b.distance);
     return list;
   }
@@ -258,7 +273,7 @@
   // ---------- 종류 필터 ----------
   function buildChips() {
     const counts = {};
-    places.forEach(p => counts[p.cat] = (counts[p.cat] || 0) + 1);
+    basePlaces().forEach(p => counts[p.cat] = (counts[p.cat] || 0) + 1);
     const cats = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
     selected = new Set(cats);
     const chipsEl = $("chips");
@@ -294,6 +309,29 @@
   });
   $("more").onclick = () => { shown += PAGE; render(); };
 
+  $("includeEvent").onchange = e => {
+    includeEvent = e.target.checked;
+    shown = PAGE;
+    buildChips();
+    render();
+    updateCount();
+  };
+
+  function updateCount() {
+    const n = basePlaces().length;
+    const hidden = places.length - n;
+    setStatus(`📍 내 주변 1km 안에서 맛집 ${n}곳을 찾았어요` +
+      (hidden > 0 ? ` (행사용 식당 ${hidden}곳 제외)` : ""));
+  }
+
+  // 평소 점심으로 가기 어려운 행사용 식당인지 판단 (한식뷔페는 제외하지 않음)
+  function isEventPlace(category, name) {
+    if (category.includes("한식뷔페")) return false;
+    if (/뷔페|한정식|출장요리|케이터링|연회|웨딩|예식|돌잔치|컨벤션/.test(category)) return true;
+    if (/뷔페|웨딩|예식|연회|돌잔치|컨벤션|파티룸/.test(name)) return true;
+    return false;
+  }
+
   // ---------- 카카오 ----------
   function loadKakao(key) {
     return new Promise((resolve, reject) => {
@@ -327,6 +365,7 @@
       url: d.place_url,
       lat: Number(d.y),
       lng: Number(d.x),
+      event: isEventPlace(d.category_name, d.place_name),
     };
   }
 
@@ -391,7 +430,7 @@
     }
     buildChips();
     render();
-    setStatus(`📍 내 주변 1km 안에서 맛집 ${places.length}곳을 찾았어요`);
+    updateCount();
   }
 
   init();
