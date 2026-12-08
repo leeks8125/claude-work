@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude작업</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f7f9; --surface: #ffffff; --text: #191919; --muted: #666666;
+    --border: #e4e6ea; --accent: #257de0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --bg: #121212; --surface: #191919; --text: #efefef; --muted: #9c9c9c;
+      --border: #2e2e2e; --accent: #338ced;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #121212; --surface: #191919; --text: #efefef; --muted: #9c9c9c;
+    --border: #2e2e2e; --accent: #338ced;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; line-height: 1.6;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 40px 16px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  .lead { color: var(--muted); margin: 0 0 24px; }
+  .cards { display: flex; flex-direction: column; gap: 12px; }
+  a.card {
+    display: flex; gap: 16px; align-items: center; text-decoration: none; color: inherit;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 18px 20px;
+    transition: border-color .15s, transform .1s;
+  }
+  a.card:hover { border-color: var(--accent); }
+  a.card:active { transform: scale(.99); }
+  .icon { font-size: 36px; line-height: 1; flex: none; }
+  .name { font-weight: 800; font-size: 18px; }
+  .desc { color: var(--muted); font-size: 14px; }
+  .arrow { margin-left: auto; color: var(--accent); font-size: 20px; flex: none; }
+  footer { color: var(--muted); font-size: 13px; text-align: center; margin-top: 28px; }
+  footer a { color: inherit; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🛠️ Claude작업</h1>
+  <p class="lead">Claude와 바이브 코딩으로 만든 것들</p>
+  <div class="cards">
+    <a class="card" href="lunch-picker/">
+      <span class="icon">🏆</span>
+      <span><div class="name">내 주변 점심 맛집</div><div class="desc">구글 평점으로 반경 안의 맛집 순위 · 가격대·종류 필터</div></span>
+      <span class="arrow">›</span>
+    </a>
+    <a class="card" href="lotto-analysis/">
+      <span class="icon">🎱</span>
+      <span><div class="name">로또 번호 분석기</div><div class="desc">분석 번호 생성 · 역대 1,253회 백테스트 · 번호별 통계</div></span>
+      <span class="arrow">›</span>
+    </a>
+    <a class="card" href="pension-picker/">
+      <span class="icon">💰</span>
+      <span><div class="name">연금복권 번호 뽑기</div><div class="desc">무작위·분석 모드 번호 뽑기 · 당첨 확인 · 자리별 통계</div></span>
+      <span class="arrow">›</span>
+    </a>
+  </div>
+  <footer><a href="https://github.com/leeks8125/claude-work" target="_blank" rel="noopener">GitHub에서 코드 보기</a></footer>
+</div>
+</body>
+</html>

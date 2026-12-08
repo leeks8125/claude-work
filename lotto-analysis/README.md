@@ -3,7 +3,8 @@
 유료 로또 번호 서비스에서 쓰는 방식(합계·홀짝·연속번호 필터, 핫/콜드 넘버)으로 번호를 만들고,
 그 방법이 정말 효과가 있는지 역대 당첨 결과로 백테스트하는 학습용 페이지입니다.
 
-- `index.html`을 더블클릭하면 바로 열립니다. 서버가 필요 없습니다.
+- 웹에서 열기: https://leeks8125.github.io/claude-work/lotto-analysis/
+- `index.html`을 더블클릭해도 바로 열립니다. 서버가 필요 없습니다.
 - 데이터 업데이트: `python scripts/update_data.py` 실행 (출처: [smok95/lotto](https://github.com/smok95/lotto), 비공식)
 
 ## 담긴 분석

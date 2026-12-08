@@ -1,12 +1,9 @@
 # CLAUDE.md
 
-Guidance for Claude Code when working in this repository, on any of the owner's PCs.
+Project-specific guidance for the `lunch-picker/` folder. Owner preferences and the commit/deploy workflow are in the root `CLAUDE.md`.
 
-## About the owner
-- Korean speaker and a beginner at coding ("vibe coding"). Reply in Korean, explain in plain words, and give concrete steps.
-- GitHub account: `leeks8125`. The owner keeps local projects under `C:\Users\Claude\Project\<project-name>`.
-- After every change, commit and push to `main` without being asked. The owner expects GitHub to always hold the latest version.
-- When the owner asks to open the page (e.g. "맛집 열어줘", "페이지 열어줘"), open https://leeks8125.github.io/lunch-picker/?v=<random> in the default browser.
+- Live URL: https://leeks8125.github.io/claude-work/lunch-picker/. When the owner says "맛집 열어줘" or "점심 페이지 열어줘", open it with `?v=<random>`.
+- Moved from the standalone `lunch-picker` repo into `claude-work` on 2026-12-08. The page origin is still `https://leeks8125.github.io`, so the Kakao/Google domain settings below didn't need to change. Browser localStorage (radius, cache) carries over too.
 
 ## What this is
 A single static page (`index.html`, vanilla JS, no build step) that shows ranked lunch restaurants near the user's current location.
@@ -35,12 +32,6 @@ A single static page (`index.html`, vanilla JS, no build step) that shows ranked
   - Allowed HTTP referrers: `https://leeks8125.github.io/*` and `http://localhost:5500/*`.
   - **SearchText is capped at 30 requests per day (about 10 searches of 3 pages)**. This keeps usage inside the free monthly tier. SearchNearby is no longer used. Don't add features that multiply API calls (per-place detail calls, auto-refresh and similar) without telling the owner about the cost impact.
 - Any new host or port needs a new domain or referrer added in both consoles by the owner. Claude cannot operate these consoles.
-
-## Workflow
-1. Edit the files and run a syntax check of the inline script, e.g. extract the `<script>` block and run `node --check`.
-2. Commit with a short Korean message, then `git push`.
-3. GitHub Pages rebuilds from `main` (root) within 1–2 minutes. Check with `gh api repos/leeks8125/lunch-picker/pages/builds/latest --jq .status` until it reports `built`.
-4. Open the live URL with a cache-busting query string.
 
 ## Error meanings shown on the page
 - Google 403: the key's referrer or API restriction doesn't match the current host.
