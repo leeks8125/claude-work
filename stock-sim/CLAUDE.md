@@ -1,34 +1,43 @@
 # stock-sim (미국주식 모의투자)
 
-Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the commit/push rule. This file holds the project context so work can continue on any PC.
+먼저 루트의 `../CLAUDE.md`를 읽어 주세요. 주인 정보, 작업 순서, 커밋/push 규칙이 거기에 있습니다. 이 파일에는 어느 PC에서든 작업을 이어갈 수 있도록 이 프로젝트의 진행 상황을 적어 둡니다.
 
-## What it is
-- A Python app (Streamlit + yfinance) that runs locally rather than on GitHub Pages. Start it with `run.bat`, which opens http://localhost:8501 and binds to localhost only.
-- Virtual cash: START_CASH = $10,000.
-- Prices: Yahoo Finance via yfinance, delayed about 15 minutes. Cached 60s for quotes, 300s for charts, 600s for the USD/KRW rate.
-- Fee: 0.25% (`FEE_RATE`) on both buy and sell. Whole shares only.
-- Average cost includes the buy fee. Realized P/L on a sale = proceeds after fee − avg cost × qty.
-- Saved state: `data/portfolio.json`, with keys `cash`, `holdings{sym:{qty,cost}}`, `history[]`, `created`.
-  - The file is gitignored, so each PC keeps its own account.
-  - Don't commit it unless the owner explicitly asks to sync trades.
-- UI is in Korean. The price chart is an Altair single-series line (2px, hover tooltip and rule, no legend).
-- Popular-ticker buttons are laid out 5 per row.
+## 무엇인가
+- 웹(GitHub Pages)이 아니라 **PC에서 실행하는 파이썬 프로그램**입니다(Streamlit + yfinance).
+  - `run.bat`을 실행하면 http://localhost:8501 이 열립니다.
+  - 이 PC에서만 접속할 수 있습니다(localhost).
+- 시작 자금은 가상 $10,000입니다(`START_CASH`).
+- 주가는 yfinance로 야후 파이낸스에서 가져오며, 약 15분 늦습니다.
+  - 현재가는 60초, 차트는 300초, 원/달러 환율은 600초 동안 저장해 두고 다시 씁니다.
+- 수수료는 매수와 매도 모두 0.25%입니다(`FEE_RATE`). 1주 단위로만 거래합니다.
+- 평균단가에는 매수 수수료가 들어갑니다.
+  - 팔 때 실현손익 = (수수료를 뗀 매도금액) − (평균단가 × 수량)
+- 저장 파일은 `data/portfolio.json`입니다.
+  - 들어 있는 값: `cash`, `holdings{종목:{qty,cost}}`, `history[]`, `created`
+  - gitignore에 들어 있어서 PC마다 계좌가 따로입니다.
+  - 주인이 "거래 기록 동기화"를 요청하기 전에는 커밋하지 마세요.
+- 화면은 한글입니다.
+  - 가격 차트는 Altair 선 하나로 그립니다. 굵기 2px이고, 마우스를 올리면 툴팁과 세로선이 나오며, 범례는 없습니다.
+  - 인기 종목 버튼은 한 줄에 5개씩 놓습니다.
 
-## History and decisions
-- 2026-12-08: the owner chose step ① "직접 만드는 모의투자" with US stocks (미장).
-- The roadmap offered to the owner, in order:
-  1. ① This app (done).
-  2. ② Strategy backtest tab, e.g. moving-average crossover vs. buy-and-hold on historical data.
-  3. ③ 한국투자증권 (KIS Developers) 모의투자 API. Needs an account and app key. Guide the owner through signup step by step, as was done for the Kakao and Google keys in lunch-picker.
-- Keep the framing honest: this is practice only, and backtest results don't predict future returns. This is the same stance as `lotto-analysis`.
+## 진행 기록과 결정 사항
+- 2026-12-08: 주인이 미국주식(미장)으로 ① "직접 만드는 모의투자"부터 시작하기로 했습니다.
+- 주인에게 안내한 로드맵:
+  1. ① 지금 프로그램 (완료)
+  2. ② 전략 백테스트 탭: 예를 들어 이동평균선 전략과 그냥 사서 들고 있기를 과거 데이터로 비교
+  3. ③ 한국투자증권(KIS Developers) 모의투자 API 연결
+     - 계좌와 앱 키가 필요합니다.
+     - lunch-picker에서 카카오·구글 키를 받을 때처럼 가입 과정을 단계별로 안내해 주세요.
+- 솔직하게 설명해 주세요. 연습용일 뿐이고, 백테스트 결과가 앞으로의 수익을 뜻하지는 않습니다. `lotto-analysis`와 같은 입장입니다.
 
-## Ideas not done yet (only if the owner asks)
-- A chart of total assets over time, built from history or daily snapshots.
-- Fractional shares, or limit orders.
-- A watchlist.
-- Korean-style up/down colors (red up, blue down) for metrics.
+## 아직 안 한 아이디어 (주인이 요청할 때만)
+- 총자산이 어떻게 변했는지 보여 주는 그래프 (거래 기록이나 하루 단위 기록으로)
+- 소수점 단위 거래, 지정가 주문
+- 관심 종목 목록
+- 한국식 색 표시: 지표의 상승은 빨강, 하락은 파랑
 
-## Setting up on another PC
-1. `git clone https://github.com/leeks8125/claude-work` (or `git pull` if it is already cloned).
-2. Install Python 3.10+, then double-click `stock-sim/run.bat`. It installs `streamlit` and `yfinance` automatically.
-3. Before changing code, test with `streamlit.testing.v1.AppTest`: buy, sell, oversell, and a bad ticker. For screenshots, use Playwright (`pip install playwright`, `channel="msedge"`); a headless Edge `--screenshot` captures a blank page.
+## 다른 PC에서 이어서 하기
+1. `git clone https://github.com/leeks8125/claude-work`를 실행합니다. 이미 받았다면 `git pull`만 합니다.
+2. 파이썬 3.10 이상을 설치하고 `stock-sim/run.bat`을 더블클릭합니다. `streamlit`과 `yfinance`는 자동으로 설치됩니다.
+3. 코드를 고친 뒤에는 `streamlit.testing.v1.AppTest`로 매수, 매도, 너무 많이 팔기, 없는 종목을 테스트합니다.
+4. 화면 캡처는 Playwright로 합니다(`pip install playwright`, `channel="msedge"`). 헤드리스 Edge `--screenshot`은 빈 화면이 나옵니다.

@@ -1,39 +1,57 @@
 # CLAUDE.md
 
-Project-specific guidance for the `lunch-picker/` folder. Owner preferences and the commit/deploy workflow are in the root `CLAUDE.md`.
+`lunch-picker/` 폴더 전용 안내입니다. 주인 정보와 커밋/배포 순서는 루트의 `CLAUDE.md`에 있습니다.
 
-- Live URL: https://leeks8125.github.io/claude-work/lunch-picker/. When the owner says "맛집 열어줘" or "점심 페이지 열어줘", open it with `?v=<random>`.
-- Moved from the standalone `lunch-picker` repo into `claude-work` on 2026-12-08. The page origin is still `https://leeks8125.github.io`, so the Kakao/Google domain settings below didn't need to change. Browser localStorage (radius, cache) carries over too.
+- 웹주소는 https://leeks8125.github.io/claude-work/lunch-picker/ 입니다. 주인이 "맛집 열어줘"나 "점심 페이지 열어줘"라고 하면 `?v=<임의의 숫자>`를 붙여서 엽니다.
+- 2026-12-08에 따로 있던 `lunch-picker` 저장소에서 `claude-work`로 옮겼습니다.
+  - 페이지의 도메인은 그대로 `https://leeks8125.github.io`입니다. 그래서 아래의 카카오·구글 도메인 설정은 바꾸지 않아도 됐습니다.
+  - 브라우저에 저장된 값(반경, 캐시)도 그대로 이어집니다.
 
-## What this is
-A single static page (`index.html`, vanilla JS, no build step) that shows ranked lunch restaurants near the user's current location.
+## 무엇인가
+지금 위치 주변의 점심 맛집을 순위대로 보여 주는 정적 페이지 한 장입니다. `index.html` 하나에 순수 JS로 만들었고, 빌드 과정은 없습니다.
 
-- **Location**: browser Geolocation API. It needs https or localhost; `file://` does not work.
-- **Restaurant data and ranking**: Google **Places API (New)** `places:searchText` (query "맛집", `includedType: restaurant`), called with `fetch` straight from the browser.
-  - Text Search only allows a rectangle `locationRestriction`, so the code searches the bounding box and drops results outside the radius. It fetches up to 3 pages of 20 via `nextPageToken`; each page is 1 request.
-  - "평점순" uses a Bayesian-adjusted score: prior 4.0, m = 30. This stops a place with three 5.0 reviews from ranking first.
-- **Map display**: Kakao Maps JS SDK. It is used only for the map, circle and markers. Kakao provides no ratings, which is why Google is used for data.
-- **Filters**: radius (300m to 3km, saved in localStorage), price per person (buckets based on Google `priceRange.startPrice`, falling back to `priceLevel`; ~2만 / 2~3만 / 3~5만 / 5만~ / no info; by default only "~2만원" and "정보 없음" are on, as the owner asked; fetched in the same request, at no extra cost), category chips, "hide places with fewer than 10 reviews", and "exclude event venues". Event venues are buffets, banquet and wedding halls, and catering, but 한식뷔페 is always kept, as the owner requested.
-- **Menus**: no menu API exists at Google, Kakao or Naver. The "메뉴·리뷰 (네이버)" link searches Naver with name + 구/동 from the address. A per-place memo feature was tried and removed at the owner's request; do not re-add it unless asked.
-- **Cache**: results are stored in localStorage per rounded position and radius for 6 hours, to save Google quota.
+- **위치**: 브라우저의 위치 기능(Geolocation API)을 씁니다. https나 localhost에서만 되고, `file://`로 열면 안 됩니다.
+- **음식점 데이터와 순위**
+  - 구글 **Places API (New)**의 `places:searchText`를 브라우저에서 `fetch`로 바로 부릅니다. 검색어는 "맛집", `includedType`은 `restaurant`입니다.
+  - 텍스트 검색은 사각형 범위(`locationRestriction`)만 받습니다. 그래서 사각형으로 검색한 뒤 반경 밖 결과는 버립니다.
+  - `nextPageToken`으로 20개씩 최대 3페이지를 가져오고, 1페이지가 요청 1번입니다.
+  - "평점순"은 베이지안 보정 점수로 매깁니다(기준 평점 4.0, m=30). 리뷰 3개가 모두 5.0인 집이 1위가 되는 걸 막기 위해서입니다.
+- **지도 표시**: 카카오맵 JS SDK를 지도, 반경 원, 마커에만 씁니다. 카카오는 평점을 주지 않아서 데이터는 구글에서 가져옵니다.
+- **필터**
+  - 반경: 300m~3km이고, localStorage에 저장됩니다.
+  - 1인 가격대: ~2만 / 2~3만 / 3~5만 / 5만~ / 정보 없음
+    - 구글 `priceRange.startPrice`로 나누고, 없으면 `priceLevel`을 씁니다.
+    - 주인 요청에 따라 기본값으로는 "~2만원"과 "정보 없음"만 켜져 있습니다.
+    - 같은 요청에서 함께 받아 오므로 추가 비용은 없습니다.
+  - 음식 종류 칩
+  - "리뷰 10개 미만 숨기기"
+  - "행사용 식당 제외": 뷔페, 연회장, 웨딩홀, 케이터링을 뺍니다. 단, 주인 요청에 따라 한식뷔페는 항상 남깁니다.
+- **메뉴**
+  - 구글, 카카오, 네이버 모두 메뉴 API가 없습니다. 그래서 "메뉴·리뷰 (네이버)" 링크로 가게 이름 + 주소의 구/동을 네이버에서 검색합니다.
+  - 가게별 메모 기능은 만들었다가 주인 요청으로 지웠습니다. 요청이 없으면 다시 넣지 마세요.
+- **캐시**: 구글 사용량을 아끼려고, 대략적인 위치와 반경별로 결과를 localStorage에 6시간 저장합니다.
 
-## Files
-- `index.html`: the whole app (markup, styles, script).
-- `config.js`: API keys (`KAKAO_JS_KEY`, `GOOGLE_PLACES_KEY`). It is **committed on purpose** because GitHub Pages must serve it. Both keys are restricted by domain.
-- `config.example.js`: template for `config.js`.
-- `start.bat`: local run, `python -m http.server 5500`, then opens http://localhost:5500.
+## 파일
+- `index.html`: 앱 전체(화면, 스타일, 스크립트)
+- `config.js`: API 키(`KAKAO_JS_KEY`, `GOOGLE_PLACES_KEY`)
+  - GitHub Pages가 이 파일을 보여 줘야 해서 **일부러 커밋해 둔 것**입니다.
+  - 두 키 모두 도메인 제한이 걸려 있습니다.
+- `config.example.js`: `config.js`를 만들 때 쓰는 양식
+- `start.bat`: PC에서 실행합니다. `python -m http.server 5500`을 띄운 뒤 http://localhost:5500 을 엽니다.
 
-## External setup (only the owner can change these in the web consoles)
-- **Kakao Developers**, app "개발자의품격":
-  - JavaScript SDK domains: `http://localhost:5500` and `https://leeks8125.github.io`.
-  - The 카카오맵 service is enabled.
-- **Google Cloud**, project `lunch-picker`:
-  - The API key is restricted to Places API (New).
-  - Allowed HTTP referrers: `https://leeks8125.github.io/*` and `http://localhost:5500/*`.
-  - **SearchText is capped at 30 requests per day (about 10 searches of 3 pages)**. This keeps usage inside the free monthly tier. SearchNearby is no longer used. Don't add features that multiply API calls (per-place detail calls, auto-refresh and similar) without telling the owner about the cost impact.
-- Any new host or port needs a new domain or referrer added in both consoles by the owner. Claude cannot operate these consoles.
+## 외부 설정 (웹 콘솔에서 주인만 바꿀 수 있음)
+- **카카오 디벨로퍼스**, 앱 이름 "개발자의품격"
+  - JavaScript SDK 도메인: `http://localhost:5500`, `https://leeks8125.github.io`
+  - 카카오맵 서비스가 켜져 있습니다.
+- **Google Cloud**, 프로젝트 `lunch-picker`
+  - API 키는 Places API (New)만 쓰도록 제한되어 있습니다.
+  - 허용된 HTTP 리퍼러: `https://leeks8125.github.io/*`, `http://localhost:5500/*`
+  - **SearchText는 하루 30회로 제한되어 있습니다(3페이지씩이면 검색 약 10번).** 월 무료 범위 안에서만 쓰기 위해서입니다.
+  - SearchNearby는 더 이상 쓰지 않습니다.
+  - API 호출이 크게 늘어나는 기능(가게별 상세 조회, 자동 새로고침 등)은 비용이 어떻게 달라지는지 주인에게 먼저 알리고 넣어 주세요.
+- 새 주소나 포트를 쓰려면 주인이 두 콘솔 모두에 도메인과 리퍼러를 추가해야 합니다. Claude는 이 콘솔들을 조작할 수 없습니다.
 
-## Error meanings shown on the page
-- Google 403: the key's referrer or API restriction doesn't match the current host.
-- Google 429: the daily quota was used up. It resets the next day and causes no charge.
-- Kakao "domain mismatched": the current host isn't registered in the Kakao console.
+## 페이지에 나오는 오류의 뜻
+- 구글 403: 키에 허용된 리퍼러나 API가 지금 주소와 맞지 않습니다.
+- 구글 429: 하루 사용량을 다 썼습니다. 다음 날 초기화되고, 요금은 나가지 않습니다.
+- 카카오 "domain mismatched": 지금 주소가 카카오 콘솔에 등록되어 있지 않습니다.
