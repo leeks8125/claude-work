@@ -12,8 +12,8 @@ Guidance for Claude Code when working in this repository, on any of the owner's 
 A single static page (`index.html`, vanilla JS, no build step) that shows ranked lunch restaurants near the user's current location.
 
 - **Location**: browser Geolocation API. It needs https or localhost; `file://` does not work.
-- **Restaurant data and ranking**: Google **Places API (New)** `places:searchNearby`, called with `fetch` straight from the browser.
-  - Request: `includedTypes: ["restaurant"]`, `rankPreference: POPULARITY`, `maxResultCount: 20` (the API maximum, with no pagination).
+- **Restaurant data and ranking**: Google **Places API (New)** `places:searchText` (query "맛집", `includedType: restaurant`), called with `fetch` straight from the browser.
+  - Text Search only allows a rectangle `locationRestriction`, so the code searches the bounding box and drops results outside the radius. It fetches up to 3 pages of 20 via `nextPageToken`; each page is 1 request.
   - "평점순" uses a Bayesian-adjusted score: prior 4.0, m = 30. This stops a place with three 5.0 reviews from ranking first.
 - **Map display**: Kakao Maps JS SDK. It is used only for the map, circle and markers. Kakao provides no ratings, which is why Google is used for data.
 - **Filters**: radius (300m to 3km, saved in localStorage), category chips, "hide places with fewer than 10 reviews", and "exclude event venues". Event venues are buffets, banquet and wedding halls, and catering, but 한식뷔페 is always kept, as the owner requested.
@@ -32,7 +32,7 @@ A single static page (`index.html`, vanilla JS, no build step) that shows ranked
 - **Google Cloud**, project `lunch-picker`:
   - The API key is restricted to Places API (New).
   - Allowed HTTP referrers: `https://leeks8125.github.io/*` and `http://localhost:5500/*`.
-  - **SearchNearby is capped at about 30 requests per day** so usage stays inside the free monthly tier. Don't add features that multiply API calls (per-place detail calls, auto-refresh and similar) without telling the owner about the cost impact.
+  - **SearchText is capped at 30 requests per day (about 10 searches of 3 pages)**. SearchNearby is no longer used. so usage stays inside the free monthly tier. Don't add features that multiply API calls (per-place detail calls, auto-refresh and similar) without telling the owner about the cost impact.
 - Any new host or port needs a new domain or referrer added in both consoles by the owner. Claude cannot operate these consoles.
 
 ## Workflow

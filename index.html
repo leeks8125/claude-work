@@ -167,7 +167,7 @@
     <ul class="list" id="list"></ul>
     <button class="more" id="more" style="display:none">더 보기</button>
     <p class="note">
-      평점·리뷰 수는 구글 지도 기준이에요. 평점순은 리뷰가 적은 곳의 점수를 조금 보정해서 매겨요.<br>
+      구글 지도에서 '맛집'으로 검색한 최대 60곳 중에서 골라요. 평점순은 리뷰가 적은 곳의 점수를 조금 보정해서 매겨요.<br>
       같은 장소의 검색 결과는 6시간 동안 저장해 두고 다시 써요. <button class="refresh" id="refresh">지금 새로 검색</button>
     </p>
   </div>
@@ -280,7 +280,7 @@
 
   // ================= 구글 장소 검색 =================
   function cacheKey() {
-    return `lunch-g-${myPos.lat.toFixed(3)}-${myPos.lng.toFixed(3)}-${radius}`;
+    return `lunch-t-${myPos.lat.toFixed(3)}-${myPos.lng.toFixed(3)}-${radius}`;
   }
   function readCache() {
     try {
@@ -292,7 +292,9 @@
   function writeCache(data) {
     try {
       // 오래된 캐시 정리 후 저장
-      Object.keys(localStorage).filter(k => k.startsWith("lunch-g-")).forEach(k => {
+      // 예전 방식(lunch-g-, 최대 20곳) 캐시는 모두 삭제
+      Object.keys(localStorage).filter(k => k.startsWith("lunch-g-")).forEach(k => localStorage.removeItem(k));
+      Object.keys(localStorage).filter(k => k.startsWith("lunch-t-")).forEach(k => {
         try { if (Date.now() - JSON.parse(localStorage.getItem(k)).time > CACHE_HOURS * 3600 * 1000) localStorage.removeItem(k); }
         catch { localStorage.removeItem(k); }
       });
@@ -300,12 +302,26 @@
     } catch {}
   }
 
-  async function searchGoogle(force = false) {
-    if (!force) {
-      const cached = readCache();
-      if (cached) return { data: cached, fromCache: true };
-    }
-    const res = await fetch("https://places.googleapis.com/v1/places:searchNearby", {
+  // 구글 텍스트 검색 한 페이지(최대 20곳) 요청
+  async function fetchTextPage(pageToken) {
+    // 텍스트 검색은 원형 범위를 지원하지 않아서, 반경을 감싸는 사각형으로 검색한 뒤 원 밖은 걸러냄
+    const dLat = radius / 111320;
+    const dLng = radius / (111320 * Math.cos(myPos.lat * Math.PI / 180));
+    const body = {
+      textQuery: "맛집",
+      includedType: "restaurant",
+      pageSize: 20,
+      languageCode: "ko",
+      regionCode: "KR",
+      locationRestriction: {
+        rectangle: {
+          low: { latitude: myPos.lat - dLat, longitude: myPos.lng - dLng },
+          high: { latitude: myPos.lat + dLat, longitude: myPos.lng + dLng },
+        },
+      },
+    };
+    if (pageToken) body.pageToken = pageToken;
+    const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -314,18 +330,10 @@
           "places.id", "places.displayName", "places.location", "places.types",
           "places.primaryType", "places.primaryTypeDisplayName",
           "places.rating", "places.userRatingCount", "places.googleMapsUri",
+          "nextPageToken",
         ].join(","),
       },
-      body: JSON.stringify({
-        includedTypes: ["restaurant"],
-        maxResultCount: 20,
-        rankPreference: "POPULARITY",
-        languageCode: "ko",
-        regionCode: "KR",
-        locationRestriction: {
-          circle: { center: { latitude: myPos.lat, longitude: myPos.lng }, radius },
-        },
-      }),
+      body: JSON.stringify(body),
     });
     if (!res.ok) {
       const err = new Error("google");
@@ -333,7 +341,36 @@
       try { err.detail = (await res.json()).error?.message; } catch {}
       throw err;
     }
-    const data = (await res.json()).places || [];
+    return res.json();
+  }
+
+  // 최대 3페이지(60곳)까지 모으기. 페이지 하나당 구글 사용 1회
+  async function searchGoogle(force = false) {
+    if (!force) {
+      const cached = readCache();
+      if (cached) return { data: cached, fromCache: true };
+    }
+    const all = [];
+    let token = null;
+    for (let page = 0; page < 3; page++) {
+      let json;
+      try {
+        json = await fetchTextPage(token);
+      } catch (e) {
+        if (!all.length) throw e;  // 첫 페이지부터 실패하면 오류 표시
+        break;                     // 중간에 실패하면 받은 데까지만 사용
+      }
+      all.push(...(json.places || []));
+      token = json.nextPageToken;
+      if (!token) break;
+    }
+    // 사각형 모서리 쪽(반경 밖) 결과 제거, 중복 제거
+    const seen = new Set();
+    const data = all.filter(g => {
+      if (seen.has(g.id)) return false;
+      seen.add(g.id);
+      return distanceM(myPos, { lat: g.location.latitude, lng: g.location.longitude }) <= radius;
+    });
     writeCache(data);
     return { data, fromCache: false };
   }
