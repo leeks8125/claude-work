@@ -74,3 +74,14 @@ Run the whole setup without asking for each step. Then report in Korean what was
 3. The bot now runs on GitHub Actions. If this PC still has the old `StockSimBot` scheduled task, remove it with `stock-sim/setup_bot_task.ps1 -Remove`.
 4. Restart the app if it is running: stop the old Streamlit process first, then confirm http://localhost:8501 responds.
 5. Report what changed, using `git log --oneline` since the previous HEAD.
+
+## Claude Code plugins used here (installed per PC, not stored in the repo)
+Install these on a new PC so Claude has the same tools. The VS Code chat panel has no `/plugin` command ("isn't available in this environment"), so run the commands in a terminal:
+```
+claude plugin marketplace add anthropics/claude-plugins-official
+claude plugin install frontend-design@claude-plugins-official      # page/UI design (used for stock-bot page and the stock-sim app theme)
+claude plugin marketplace add himself65/finance-skills              # third-party, MIT
+claude plugin install finance-market-analysis@finance-skills         # yfinance stock/ETF/earnings/correlation/SEPA skills
+```
+- Plugins installed on claude.ai (e.g. superpowers) sync automatically to `~/.claude/plugins/synced/`. Terminal Claude Code loads them; an already-open VS Code conversation may only see them after a reload or a new conversation.
+- Reload VS Code (Developer: Reload Window) and start a new conversation after installing.
