@@ -175,7 +175,7 @@ function render(mk, s) {
     view.innerHTML = '<h1>봇 기록을 불러오지 못했어요. <span class="soft">잠시 뒤 새로고침해 보세요.</span></h1>';
     return;
   }
-  const start = s.start_cash, lp = s.last_prices || {}, tp = s.take_profit ?? .08, sl = s.stop_loss ?? .04;
+  const start = s.start_cash, lp = s.last_prices || {}, tp = s.take_profit ?? .12, sl = s.stop_loss ?? .04;
   const nameOf = sym => (s.names || {})[sym] || ((s.history || []).find(x => x["코드"] === sym) || {})["종목"] || sym.replace(/\.(KS|KQ)$/, "");
   const note = s.last_note || "";
   const active = s.last_check && (Date.now() - new Date(s.last_check.replace(" ", "T") + ":00+09:00")) < 20 * 60 * 1000

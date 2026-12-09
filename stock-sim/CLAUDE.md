@@ -175,3 +175,7 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
 1. `git clone https://github.com/leeks8125/claude-work` (or `git pull` if it is already cloned).
 2. Install Python 3.10+, then double-click `stock-sim/run.bat`. It installs `streamlit` and `yfinance` automatically.
 3. Before changing code, test with `streamlit.testing.v1.AppTest`: buy, sell, oversell, and a bad ticker. For screenshots, use Playwright (`pip install playwright`, `channel="msedge"`); a headless Edge `--screenshot` captures a blank page.
+
+### Take profit 8% → 12% (2026-12-09)
+- Owner asked about higher take-profit after seeing the bot lag buy-and-hold. KR backtest on the ₩100억 universe (look-ahead biased): 5y TP8 +94% (MDD −20%, win 37%) / TP12 +131% (−23%, 31%) / TP15 +184% / TP20 +226% (−28%, 26%); 3y TP8 +126% / TP12 +169% / TP15 +167% / TP20 +180%. Higher TP was better in both periods (consistent, unlike the cap change), but win rate drops and MDD grows. Owner chose **12%** (`take_profit` 0.12, shared by KR and US).
+- Same day the KR `min_cap` went ₩5천억 → ₩100억 (5y +24% vs +96%, same win rate; likely noise from ~21 swapped names). Owner is watching both for a few weeks.
