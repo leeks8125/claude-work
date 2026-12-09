@@ -44,7 +44,7 @@ RULES = {
                     "FXI", "KWEB", "EWJ", "EWZ"]},
     "KR": {**_COMMON, "tickers": ["005930.KS", "000660.KS", "005380.KS", "035420.KS", "105560.KS"],
            "start_cash": 10_000_000.0,
-           "top_n": 100, "region": "kr", "min_cap": 5e11, "min_cap_text": "₩5천억"},
+           "top_n": 100, "region": "kr", "min_cap": 1e10, "min_cap_text": "₩100억"},
 }
 MAX_RUN_MIN = 330         # 실행 한 번이 도는 최대 시간 (GitHub 한도 6시간보다 여유 있게) — 넘으면 다음 실행이 이어받음
 UNIVERSE_REFRESH_MIN = 10  # 장중에 이 간격(분)마다 금일 거래대금으로 종목 순위를 다시 매김

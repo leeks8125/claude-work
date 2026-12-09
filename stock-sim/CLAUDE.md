@@ -127,7 +127,7 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
 
 ## Universe = top 100 by trading value (2026-12-09)
 - The owner asked for "종목도 거래상위100건". Each market now trades the **top 100 by 거래대금 (price × volume)** instead of 5 fixed stocks. `RULES[mk]["tickers"]` is only a fallback.
-- `fetch_universe(mk)`: `yf.screen` with region + `intradaymarketcap` > `min_cap` (KR ₩5천억, US $20억), pools the top 500 by `dayvolume` and top 500 by market cap, keeps `quoteType == EQUITY` (no ETFs), sorts by price × volume. KR names come from `KR_NAMES`, else Naver (`m.stock.naver.com/api/stock/<code>/basic` → `stockName`); US names are tickers.
+- `fetch_universe(mk)`: `yf.screen` with region + `intradaymarketcap` > `min_cap` (KR ₩100억 (was ₩5천억 until 2026-12-09), US $20억), pools the top 500 by `dayvolume` and top 500 by market cap, keeps `quoteType == EQUITY` (no ETFs), sorts by price × volume. KR names come from `KR_NAMES`, else Naver (`m.stock.naver.com/api/stock/<code>/basic` → `stockName`); US names are tickers.
 - `load_universe(mk)` refreshes once per exchange day and saves `bot-data/universe{_kr}.json` (public). `run_loop` calls it **before the open**, so the ranking is the previous day's; a mid-day manual run ranks by partial-day volume.
 - `check_once` checks universe ∪ holdings (~5 s per minute for 100 tickers). Held stocks that fall out of the top 100 are still watched until sold. `last_note` is now a summary (checked / uptrend count / holdings / 3 closest to a buy). `state["names"]` maps codes to names for the app and web page.
 - `daily_closes` caches per day and downloads only missing tickers.
