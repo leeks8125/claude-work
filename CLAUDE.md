@@ -27,7 +27,7 @@ The landing page `index.html` at the root links to all of them. Add a card there
 - Trades are saved per PC in `stock-sim/data/portfolio.json`, which is gitignored. Never commit it.
 - To check a change, test it with `streamlit.testing.v1.AppTest` (buy, sell, oversell, bad ticker). For a screenshot, use Playwright with `channel="msedge"`, because headless Edge `--screenshot` captures a blank page before Streamlit renders.
 
-The old per-project repos (`leeks8125/lunch-picker`, `lotto-analysis`, `pension-picker`) now only hold a redirect page pointing to the URLs above. Don't develop in them.
+The old per-project repos (`leeks8125/lunch-picker`, `lotto-analysis`, `pension-picker`) and their local folders were deleted on 2026-12-09, so the old URLs (`leeks8125.github.io/<project>/`) now return 404. Only use the claude-work URLs above.
 
 ## Workflow
 1. Edit the files. For inline scripts, run a syntax check: extract the `<script>` block and run `node --check`.
