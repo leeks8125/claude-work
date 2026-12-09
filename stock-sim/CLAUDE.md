@@ -145,6 +145,10 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
   - Hold the same stocks: KR +401%, US +175%.
 - Same day, after seeing the numbers, the owner chose to **turn the half take-profit off again** (`half_profit: None`) and keep 20% sizing. The code path stays for later. At exactly 20% sizing the backtest gave KR −1.0% (MDD −39.8%) and US −13.8% (MDD −43.1%), versus +37.6% / +3.8% at 18%. Such a swing from a 2-point sizing change means the backtest is path-dependent noise (which candidates get cash first); differences between these rule variants are not meaningful. Told to the owner honestly.
 
+## Universe uses today's trading value (2026-12-09)
+- The owner asked: "종목은 전날 기준이 아니고 금일기준으로". `load_universe` now refreshes every `UNIVERSE_REFRESH_MIN` (10) minutes during the session (the saved file has `ts`). Yahoo's `regularMarketVolume` is today's cumulative volume once the market is open, so the ranking moves to today's 거래대금 as the day goes on. Right after the open (and in the pre-open call in `run_loop`) it is effectively the previous day's ranking.
+- Known names are reused on refresh (no repeated Naver calls). The log notes only new entrants. A refresh takes about 3 s.
+
 ## Ideas not done yet (only if the owner asks)
 - **Next step the owner chose: 한국투자증권 (KIS) 모의투자 API**, then a small real account later (the owner first wants to watch the current Yahoo version). They asked about 삼성증권: no personal Open API was found; 키움, 토스, KB, LS have REST APIs, but KIS is recommended (모의투자 server, most docs). Planned design (verify limits in the official docs when connecting):
   - KIS REST quotes are one call per ticker, about 2/s on 모의 and 20/s on 실전; the websocket holds about 40 real-time registrations.

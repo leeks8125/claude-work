@@ -43,6 +43,7 @@ RULES = {
            "top_n": 100, "region": "kr", "min_cap": 5e11, "min_cap_text": "₩5천억"},
 }
 MAX_RUN_MIN = 330         # 실행 한 번이 도는 최대 시간 (GitHub 한도 6시간보다 여유 있게) — 넘으면 다음 실행이 이어받음
+UNIVERSE_REFRESH_MIN = 10  # 장중에 이 간격(분)마다 금일 거래대금으로 종목 순위를 다시 매김
 PRE_WAIT_MIN = 40         # 장 시작 전 이 시간 안에 실행되면 장 시작까지 기다림
 BOT_DATA = Path(__file__).parent / "bot-data"   # GitHub에 저장되는 봇 기록 (웹페이지도 이걸 읽음)
 KST = "Asia/Seoul"
@@ -73,7 +74,7 @@ def universe_file(mk):
     return BOT_DATA / f"universe{MARKETS[mk]['suffix']}.json"
 
 
-def fetch_universe(mk):
+def fetch_universe(mk, known_names=None):
     """Yahoo 스크리너로 거래대금(가격×거래량) 상위 top_n 종목 (시가총액 하한, 주식만 — ETF 제외)."""
     from yfinance import EquityQuery as Q
     r = RULES[mk]
@@ -87,7 +88,7 @@ def fetch_universe(mk):
                     pool[x["symbol"]] = x
     rows = sorted(pool.values(), key=lambda x: -x["regularMarketPrice"] * x["regularMarketVolume"])[:r["top_n"]]
     return [{"sym": x["symbol"], "value": x["regularMarketPrice"] * x["regularMarketVolume"],
-             "name": stock_name(mk, x)} for x in rows]
+             "name": (known_names or {}).get(x["symbol"]) or stock_name(mk, x)} for x in rows]
 
 
 def stock_name(mk, quote):
@@ -108,19 +109,26 @@ def stock_name(mk, quote):
 
 
 def load_universe(mk):
-    """오늘 쓸 종목 목록 — 거래일마다 한 번 새로 받고 bot-data에 저장 (실패하면 이전 목록 → 예비 종목)."""
+    """쓸 종목 목록 — 금일 거래대금 순위. UNIVERSE_REFRESH_MIN분마다 다시 받아 bot-data에 저장.
+    장 시작 직후에는 오늘 거래가 거의 없어서 Yahoo가 주는 순위가 사실상 전날 기준이고, 장이 진행될수록 금일 기준이 됨.
+    실패하면 이전 목록 → 예비 종목."""
     f, today = universe_file(mk), market_day(mk)
     saved = json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
-    if saved and saved.get("date") == today:
+    if saved and saved.get("date") == today and time.time() - saved.get("ts", 0) < UNIVERSE_REFRESH_MIN * 60:
         return saved["list"]
     try:
-        lst = fetch_universe(mk)
+        old = saved["list"] if saved else []
+        lst = fetch_universe(mk, {u["sym"]: u["name"] for u in old})   # 아는 종목은 이름을 다시 찾지 않음
         if len(lst) < 10:
             raise ValueError(f"종목이 {len(lst)}개뿐")
         f.parent.mkdir(exist_ok=True)
-        f.write_text(json.dumps({"date": today, "made": kst_str(), "list": lst}, ensure_ascii=False, indent=1),
-                     encoding="utf-8")
-        log(mk, f"오늘의 종목 {len(lst)}개 갱신 (1위 {lst[0]['name']})")
+        f.write_text(json.dumps({"date": today, "made": kst_str(), "ts": time.time(), "list": lst},
+                                ensure_ascii=False, indent=1), encoding="utf-8")
+        new = [u["name"] for u in lst if u["sym"] not in {o["sym"] for o in old}]
+        if not saved or saved.get("date") != today:
+            log(mk, f"오늘의 종목 {len(lst)}개 (1위 {lst[0]['name']})")
+        elif new:
+            log(mk, f"종목 순위 갱신: {len(new)}개 새로 들어옴 ({', '.join(new[:5])}{' 등' if len(new) > 5 else ''})")
         return lst
     except Exception as e:
         log(mk, f"종목 목록 갱신 실패: {e!r}")
@@ -132,7 +140,7 @@ def load_universe(mk):
 def rules_text(mk):
     m, r = MARKETS[mk], RULES[mk]
     return [
-        f"종목: 전날 거래대금 상위 {r['top_n']}개 (시가총액 {r['min_cap_text']} 이상, ETF 제외, 매일 장 전 갱신) "
+        f"종목: 금일 거래대금 상위 {r['top_n']}개 (시가총액 {r['min_cap_text']} 이상, ETF 제외, 장중 {UNIVERSE_REFRESH_MIN}분마다 갱신 · 장 시작 직후는 전날 순위) "
         f"+ 이미 들고 있는 종목",
         f"자금: 전용 가상 계좌 {money(m, r['start_cash'], 0)}, 한 번 살 때 최대 총 계좌금액의 {r['max_weight']*100:.0f}%",
         f"살 때: 가격이 {r['ma']}일 평균보다 위(오르는 흐름) + 최근 {r['rsi_n']}일 RSI {r['rsi_buy']} 미만(잠깐 떨어짐)",
@@ -405,7 +413,7 @@ def run_loop(mk, push=False):
         wait = (start - now).total_seconds()
         if wait > PRE_WAIT_MIN * 60:
             print(mk, f"장 시작까지 {wait / 60:.0f}분 — 이번 실행은 건너뜀"); return
-        load_universe(mk)   # 장 시작 전에 전날 거래대금 기준으로 오늘의 종목을 정해 둠
+        load_universe(mk)   # 장 시작 전에는 전날 순위로 시작 (장중에는 10분마다 금일 순위로 바뀜)
         print(mk, f"장 시작까지 {wait / 60:.0f}분 기다림"); time.sleep(wait)
     if pd.Timestamp.now(tz=m["tz"]) >= end:
         print(mk, "오늘 운영 시간이 이미 끝남 — 종료"); return
