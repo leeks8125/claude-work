@@ -1,0 +1,36 @@
+# 자동매매 봇 한 달 결과 보고 (stock-sim/bot.py --report)
+# 주인 요청(2026-12-09): 12/10부터 한 달 돌리고 결과를 휴대폰(ntfy)으로 알려주기.
+# 예약: 2027-01-10 10:00 한국 시간 (cron에는 연도가 없어서 매년 1/10에 다시 돌 수 있음 — 필요 없으면 이 파일 삭제)
+name: 자동매매 봇 한 달 결과 보고
+
+on:
+  schedule:
+    - cron: '0 1 10 1 *'   # 1월 10일 01:00 UTC = 한국 시간 10:00
+  workflow_dispatch:
+
+permissions:
+  contents: write   # 결과(stock-sim/bot-data/report.json)를 저장하기 위해
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 필요한 프로그램 설치
+        run: pip install --quiet yfinance pandas
+      - name: 결과 정리하고 휴대폰으로 보내기
+        working-directory: stock-sim
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python bot.py --report
+      - name: 결과 저장
+        run: |
+          git config user.name "stock-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stock-sim/bot-data/report.json
+          git commit -m "자동매매 봇 한 달 결과" || exit 0
+          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done

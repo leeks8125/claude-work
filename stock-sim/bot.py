@@ -526,6 +526,48 @@ def summary(eq, start):
             "최대 낙폭(%)": (eq / eq.cummax() - 1).min() * 100}
 
 
+# ---------- 한 달 결과 보고 ----------
+REPORT_FROM = "2026-12-10"                       # 이 날부터의 매매를 보고 (주인이 '내일부터 한 달' 요청)
+BENCH = {"KR": ("^KS11", "KOSPI"), "US": ("^GSPC", "S&P500")}
+
+
+def report(since=REPORT_FROM):
+    """기간 동안의 결과를 정리해서 휴대폰으로 보내고 bot-data/report.json에 저장."""
+    out, lines = {"since": since, "made": kst_str()}, []
+    for mk in ("KR", "US"):
+        m, s = MARKETS[mk], load_state(mk)
+        start = s.get("start_cash", RULES[mk]["start_cash"])
+        lp = s.get("last_prices", {})
+        stock = sum(lp.get(t, h["entry"]) * h["qty"] for t, h in s.get("holdings", {}).items())
+        total = s["cash"] + stock
+        hist = [x for x in s.get("history", []) if x.get("시간", "") >= since]
+        sells = [x for x in hist if x.get("구분") == "매도"]
+        wins = sum(1 for x in sells if (x.get("실현손익") or 0) > 0)
+        realized = sum(x.get("실현손익") or 0 for x in sells)
+        bench = None
+        try:
+            c = yf.download(BENCH[mk][0], start=(pd.Timestamp(since) - pd.Timedelta(days=10)).strftime("%Y-%m-%d"),
+                            progress=False, auto_adjust=True)["Close"].squeeze().dropna()
+            base = c[c.index < pd.Timestamp(since)].iloc[-1]
+            bench = float(c.iloc[-1] / base - 1) * 100
+        except Exception as e:
+            print("지수 조회 실패:", e)
+        ret = (total / start - 1) * 100
+        out[mk] = {"total": total, "return_pct": ret, "buys": len(hist) - len(sells), "sells": len(sells),
+                   "wins": wins, "realized": realized, "holdings": len(s.get("holdings", {})),
+                   "bench": BENCH[mk][1], "bench_pct": bench}
+        b = f" · 같은 기간 {BENCH[mk][1]} {bench:+.1f}%" if bench is not None else ""
+        lines.append(f"{m['label']}: {money(m, total, 0)} ({ret:+.1f}%){b}\n"
+                     f"  산 {len(hist) - len(sells)}번 · 판 {len(sells)}번"
+                     + (f" (이긴 비율 {wins / len(sells) * 100:.0f}%, 실현손익 {money(m, realized, 0)})" if sells else "")
+                     + f" · 지금 {len(s.get('holdings', {}))}종목 보유")
+    (BOT_DATA / "report.json").write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+    msg = "\n".join(lines) + "\n\nClaude에게 '봇 결과 알려줘'라고 하면 자세히 정리해 드려요."
+    print(msg)
+    notify(f"📊 자동매매 봇 한 달 결과 ({since[5:].replace('-', '/')}부터)", msg, ["bar_chart"])
+    return out
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
     markets = [args[args.index("--market") + 1].upper()] if "--market" in args else list(MARKETS)
@@ -538,6 +580,8 @@ if __name__ == "__main__":
             print("  똑같이 사서 들고 있기:", {k: round(float(v), 1) for k, v in summary(bh, start).items()})
             if len(tr):
                 print(f"  매매 {len(tr)}번, 승률 {(tr['수익률(%)'] > 0).mean() * 100:.0f}%", tr["이유"].value_counts().to_dict())
+    elif "--report" in args:
+        report()
     elif "--test-notify" in args:
         notify("🤖 자동매매 봇 알림 시험", "이 알림이 보이면 설정 완료! 봇이 사고팔 때 이렇게 알려드려요.", ["white_check_mark"])
     elif "--loop" in args:

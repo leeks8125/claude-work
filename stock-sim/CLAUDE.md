@@ -179,3 +179,7 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
 ### Take profit 8% → 12% (2026-12-09)
 - Owner asked about higher take-profit after seeing the bot lag buy-and-hold. KR backtest on the ₩100억 universe (look-ahead biased): 5y TP8 +94% (MDD −20%, win 37%) / TP12 +131% (−23%, 31%) / TP15 +184% / TP20 +226% (−28%, 26%); 3y TP8 +126% / TP12 +169% / TP15 +167% / TP20 +180%. Higher TP was better in both periods (consistent, unlike the cap change), but win rate drops and MDD grows. Owner chose **12%** (`take_profit` 0.12, shared by KR and US).
 - Same day the KR `min_cap` went ₩5천억 → ₩100억 (5y +24% vs +96%, same win rate; likely noise from ~21 swapped names). Owner is watching both for a few weeks.
+
+### One-month report (2026-12-09)
+- Owner: "run it for a month from tomorrow and tell me the result". `bot.py --report` (REPORT_FROM = 2026-12-10) sums both accounts (value, return, buys/sells, win rate, realized P/L, holdings) plus the same-period KOSPI (^KS11) / S&P500 (^GSPC) change, writes `bot-data/report.json`, and sends it by ntfy.
+- `.github/workflows/stock-bot-report.yml` runs it on 2027-01-10 10:00 KST (cron `0 1 10 1 *`, would repeat every Jan 10 — delete the file after). Can also be run by hand (workflow_dispatch).
