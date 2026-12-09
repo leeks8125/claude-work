@@ -136,6 +136,11 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
   - US: bot −8.8% (MDD −46%, 603 trades, 37% win) vs. hold +173% (MDD −29.8%). Fees (0.25% each way) and frequent stop-losses eat the edge. The owner was told honestly.
 
 ## Ideas not done yet (only if the owner asks)
+- **Next step the owner chose: 한국투자증권 (KIS) 모의투자 API**, then a small real account later (the owner first wants to watch the current Yahoo version). They asked about 삼성증권: no personal Open API was found; 키움, 토스, KB, LS have REST APIs, but KIS is recommended (모의투자 server, most docs). Planned design (verify limits in the official docs when connecting):
+  - KIS REST quotes are one call per ticker, about 2/s on 모의 and 20/s on 실전; the websocket holds about 40 real-time registrations.
+  - So use the **websocket for held stocks** (instant take-profit/stop-loss) and **REST scans for the 100 candidates** (모의 about 1 min, 실전 10–20 s).
+  - Before real money, add: a daily buy cap, duplicate-order protection, an emergency stop, private records (not the public `bot-data/`), and failure alerts.
+  - The owner asked about 30-second polling on Yahoo; it was advised against (1-minute bars, 15–20 min delay, rate-limit risk).
 - A chart of total assets over time, built from history or daily snapshots.
 - Fractional shares, or limit orders.
 - A watchlist.
