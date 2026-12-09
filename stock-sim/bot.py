@@ -27,8 +27,8 @@ _COMMON = {
     "ma": 50,                 # 추세 판단용 이동평균 (일)
     "rsi_n": 5,
     "rsi_buy": 30,            # 최근 5일 RSI가 이 값보다 낮으면 '잠깐 떨어짐'
-    "half_profit": 0.04,      # +4%에 절반 익절
-    "take_profit": 0.08,      # +8%에 남은 수량 전부 익절
+    "half_profit": None,      # 절반 익절 (예: 0.04 = +4%에 절반) — None이면 안 함 (2026-12-09 다시 끔)
+    "take_profit": 0.08,      # +8% 전부 익절
     "max_weight": 0.20,       # 한 번 살 때 최대 금액 = 총 계좌금액(현금+주식)의 20%
     "stop_loss": 0.04,        # -4% 손절
     "trend_exit": 0.03,       # 50일 평균보다 3% 넘게 아래면 정리
@@ -136,7 +136,8 @@ def rules_text(mk):
         f"+ 이미 들고 있는 종목",
         f"자금: 전용 가상 계좌 {money(m, r['start_cash'], 0)}, 한 번 살 때 최대 총 계좌금액의 {r['max_weight']*100:.0f}%",
         f"살 때: 가격이 {r['ma']}일 평균보다 위(오르는 흐름) + 최근 {r['rsi_n']}일 RSI {r['rsi_buy']} 미만(잠깐 떨어짐)",
-        f"팔 때: +{r['half_profit']*100:.0f}%에 절반 익절, +{r['take_profit']*100:.0f}%에 나머지 전부 익절 / -{r['stop_loss']*100:.0f}% 손절 / "
+        f"팔 때: " + (f"+{r['half_profit']*100:.0f}%에 절반 익절, " if r.get("half_profit") else "")
+        + f"+{r['take_profit']*100:.0f}% 익절 / -{r['stop_loss']*100:.0f}% 손절 / "
         f"{r['ma']}일 평균보다 {r['trend_exit']*100:.0f}% 넘게 아래로 내려가면 정리",
         f"확인: {m['bot_window_text']}, 1분마다 (이 시간 밖에서는 사지도 팔지도 않음) · "
         f"판 종목은 그날 다시 사지 않음 · {m['fee_text']}",
@@ -184,7 +185,7 @@ def exit_decision(price, h, ma, r):
         return "손절", qty
     if price < ma * (1 - r["trend_exit"]):
         return "추세 이탈", qty
-    if not h.get("half_done") and qty >= 2 and price >= entry * (1 + r["half_profit"]):
+    if r.get("half_profit") and not h.get("half_done") and qty >= 2 and price >= entry * (1 + r["half_profit"]):
         return "절반 익절", qty // 2
     return None
 

@@ -55,7 +55,7 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
 - The rules live in `bot.RULES`. Live trading and the backtest share `indicators` / `should_buy` / `exit_reason`, so they always match.
   - Tickers: AAPL, MSFT, NVDA, AMZN, GOOGL. Separate virtual account of $10,000, at most $1,800 per buy, whole shares.
   - Buy when price > 50-day MA **and** 5-day RSI < 30 (a dip inside an uptrend). Don't re-buy a ticker sold the same day.
-  - Sell on +8% (익절; since 2026-12-09 half at +4% first), on −4% (손절), or when price < 50-day MA × 0.97 (추세 이탈). Fee 0.25% each way.
+  - Sell on +8% (익절), on −4% (손절), or when price < 50-day MA × 0.97 (추세 이탈). Fee 0.25% each way.
   - The first draft used RSI14 < 40, which traded only 3 times in 5 years. Six variants were compared, and RSI5 < 30 was picked because it trades about monthly and sits in the middle of the results, not at the top, to avoid overfitting.
   - 5-year backtest of the chosen rule: 57 trades, +12% (MDD −9.7%), vs. equal-weight buy-and-hold +124% (MDD −42%). The owner was told this honestly.
 - State is kept in `data/bot_portfolio.json` (gitignored), with the same shape as the manual account plus `entry`, `bought`, `이유`, `enabled`, `last_check`, `last_note`. The log is in `data/bot_log.txt`.
@@ -143,6 +143,7 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
   - US: old +3.8% (MDD −44.2%) → new −2.6% (MDD −42.4%), win rate 38% → 57%.
   - Variant "after the half sale, stop at break-even": KR −6.1%, US +13.1%. Mixed, so not adopted.
   - Hold the same stocks: KR +401%, US +175%.
+- Same day, after seeing the numbers, the owner chose to **turn the half take-profit off again** (`half_profit: None`) and keep 20% sizing. The code path stays for later. This is the "old rule" row above (+37.6% KR / +3.8% US, at 18% sizing).
 
 ## Ideas not done yet (only if the owner asks)
 - **Next step the owner chose: 한국투자증권 (KIS) 모의투자 API**, then a small real account later (the owner first wants to watch the current Yahoo version). They asked about 삼성증권: no personal Open API was found; 키움, 토스, KB, LS have REST APIs, but KIS is recommended (모의투자 server, most docs). Planned design (verify limits in the official docs when connecting):

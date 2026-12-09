@@ -123,7 +123,7 @@ function render(mk, s) {
     const pl = value - h.cost, r = (value / h.cost - 1) * 100;
     return `<tr><td>${esc(shortName(sym))}</td><td>${h.qty}</td><td>${money(mk, h.entry)}</td><td>${money(mk, cur)}</td>
       <td class="${cls(pl)}">${money(mk, pl)}<br><small>${pct(r)}</small></td>
-      <td>${h.half_done ? "절반 매도함" : money(mk, h.entry * (1 + (s.half_profit ?? .04)))}<br>${money(mk, h.entry * (1 + (s.take_profit ?? .08)))}<br><small>${money(mk, h.entry * (1 - (s.stop_loss ?? .04)))}</small></td></tr>`;
+      <td>${!s.half_profit ? "" : (h.half_done ? "절반 매도함" : money(mk, h.entry * (1 + s.half_profit))) + "<br>"}${money(mk, h.entry * (1 + (s.take_profit ?? .08)))}<br><small>${money(mk, h.entry * (1 - (s.stop_loss ?? .04)))}</small></td></tr>`;
   });
   const total = s.cash + stock, ret = (total / start - 1) * 100;
   const sells = (s.history || []).filter(x => x["구분"] === "매도");
@@ -159,7 +159,7 @@ function render(mk, s) {
       </div>
     </div>
     <div class="box"><h2>💼 들고 있는 종목</h2>
-      ${rows.length ? `<div class="scroll"><table><tr><th>종목</th><th>수량</th><th>산 가격</th><th>현재가</th><th>평가손익</th><th>절반·전부 익절 / 손절</th></tr>${rows.join("")}</table></div>`
+      ${rows.length ? `<div class="scroll"><table><tr><th>종목</th><th>수량</th><th>산 가격</th><th>현재가</th><th>평가손익</th><th>익절 / 손절</th></tr>${rows.join("")}</table></div>`
                     : '<div class="empty">지금은 들고 있는 종목이 없어요. 규칙에 맞는 순간이 오면 봇이 사요.</div>'}
     </div>
     <div class="box"><h2>🧾 매매 기록</h2>

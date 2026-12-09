@@ -85,8 +85,9 @@ def render(m, quote):
         value = cur * h["qty"]
         stock_value += value
         rows.append({"종목": s.get("names", {}).get(sym, short(m, sym)), "수량": h["qty"], "산 가격": h["entry"], "현재가": cur,
-                     "절반 익절가": h["entry"] * (1 + r["half_profit"]) if not h.get("half_done") else None,
-                     "전부 익절가": h["entry"] * (1 + r["take_profit"]),
+                     **({"절반 익절가": h["entry"] * (1 + r["half_profit"]) if not h.get("half_done") else None}
+                        if r.get("half_profit") else {}),
+                     "익절 가격": h["entry"] * (1 + r["take_profit"]),
                      "손절 가격": h["entry"] * (1 - r["stop_loss"]),
                      "평가손익": value - h["cost"], "수익률(%)": (value / h["cost"] - 1) * 100, "산 시각": h["bought"]})
     total = s["cash"] + stock_value
@@ -102,7 +103,7 @@ def render(m, quote):
     st.markdown("**💼 봇이 들고 있는 종목**")
     if rows:
         st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", column_config={
-            c: col(m, c) for c in ["산 가격", "현재가", "절반 익절가", "전부 익절가", "손절 가격", "평가손익"]
+            c: col(m, c) for c in ["산 가격", "현재가", "절반 익절가", "익절 가격", "손절 가격", "평가손익"]
         } | {"수익률(%)": st.column_config.NumberColumn(format="%+.2f%%")})
     else:
         st.caption("지금은 들고 있는 종목이 없어요. 규칙에 맞는 순간이 오면 봇이 사요.")
