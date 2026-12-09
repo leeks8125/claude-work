@@ -37,7 +37,11 @@ RULES = {
     # tickers: 거래 상위 목록을 못 받을 때만 쓰는 예비 종목
     "US": {**_COMMON, "tickers": ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL"],
            "start_cash": 10_000.0,
-           "top_n": 100, "region": "us", "min_cap": 2e9, "min_cap_text": "$20억"},
+           "top_n": 100, "region": "us", "min_cap": 2e9, "min_cap_text": "$20억",
+           # 1배 주식형 ETF (레버리지·인버스 없음) — 주식과 함께 거래대금으로 줄 세워 상위 100에 들면 매매
+           "etfs": ["SPY", "QQQ", "IWM", "DIA", "VOO", "IVV", "VTI", "RSP", "XLK", "XLF", "XLE", "XLV", "XLI",
+                    "XLY", "XLP", "XLU", "XLB", "XLC", "XLRE", "SMH", "SOXX", "XBI", "KRE", "ARKK", "EEM", "EFA",
+                    "FXI", "KWEB", "EWJ", "EWZ"]},
     "KR": {**_COMMON, "tickers": ["005930.KS", "000660.KS", "005380.KS", "035420.KS", "105560.KS"],
            "start_cash": 10_000_000.0,
            "top_n": 100, "region": "kr", "min_cap": 5e11, "min_cap_text": "₩5천억"},
@@ -86,6 +90,12 @@ def fetch_universe(mk, known_names=None):
             for x in res.get("quotes", []):
                 if x.get("quoteType") == "EQUITY" and x.get("regularMarketPrice") and x.get("regularMarketVolume")                         and not is_preferred(mk, x["symbol"]):
                     pool[x["symbol"]] = x
+    if r.get("etfs"):        # ETF는 스크리너로 못 받아서 일봉의 오늘(장 전에는 전날) 가격×거래량으로 계산
+        d = yf.download(r["etfs"], period="5d", interval="1d", progress=False, auto_adjust=True)
+        for sym in r["etfs"]:
+            c, v = d["Close"][sym].dropna(), d["Volume"][sym].dropna()
+            if len(c) and len(v):
+                pool[sym] = {"symbol": sym, "regularMarketPrice": float(c.iloc[-1]), "regularMarketVolume": float(v.iloc[-1])}
     rows = sorted(pool.values(), key=lambda x: -x["regularMarketPrice"] * x["regularMarketVolume"])[:r["top_n"]]
     return [{"sym": x["symbol"], "value": x["regularMarketPrice"] * x["regularMarketVolume"],
              "name": (known_names or {}).get(x["symbol"]) or stock_name(mk, x)} for x in rows]
@@ -145,7 +155,7 @@ def load_universe(mk):
 def rules_text(mk):
     m, r = MARKETS[mk], RULES[mk]
     return [
-        f"종목: 금일 거래대금 상위 {r['top_n']}개 (시가총액 {r['min_cap_text']} 이상, ETF{'·우선주' if mk == 'KR' else ''} 제외, 장중 {UNIVERSE_REFRESH_MIN}분마다 갱신 · 장 시작 직후는 전날 순위) "
+        f"종목: 금일 거래대금 상위 {r['top_n']}개 (시가총액 {r['min_cap_text']} 이상, {'ETF·우선주 제외' if mk == 'KR' else '1배 주식형 ETF 30개 포함 · 레버리지·인버스 제외'}, 장중 {UNIVERSE_REFRESH_MIN}분마다 갱신 · 장 시작 직후는 전날 순위) "
         f"+ 이미 들고 있는 종목",
         f"자금: 전용 가상 계좌 {money(m, r['start_cash'], 0)}, 한 번 살 때 최대 총 계좌금액의 {r['max_weight']*100:.0f}%",
         f"살 때: 가격이 {r['ma']}일 평균보다 위(오르는 흐름) + 최근 {r['rsi_n']}일 RSI {r['rsi_buy']} 미만(잠깐 떨어짐)",

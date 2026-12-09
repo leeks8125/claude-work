@@ -153,6 +153,12 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
 - The owner reset the KR bot account twice ("매수내역 없애주고 다시 천만원부터"), then asked to drop 우선주. `is_preferred()` treats a KR code not ending in `0` as preferred (005935, 18064K, 005387); `fetch_universe` skips them and fills 100 with the next common stocks.
 - How to reset an account: cancel the running Actions run first (otherwise its `pull --rebase` conflicts on the state file), write `bot.new_state(mk)` with `save_state`, clear the log, push, then `gh workflow run stock-bot.yml -f market=KR`. The owner allowed restarting runs for this.
 
+## US universe includes 1x equity ETFs (2026-12-09)
+- The owner compared ① stocks only vs. ② stocks + 1x ETFs and chose ②. `RULES["US"]["etfs"]` lists 30 1x equity ETFs (SPY, QQQ, IWM, DIA, VOO, IVV, VTI, RSP, sector SPDRs, SMH, SOXX, XBI, KRE, ARKK, EEM, EFA, FXI, KWEB, EWJ, EWZ). No leveraged or inverse ETFs: they hit the −4% stop constantly, decay, and inverse ones fight the uptrend rule.
+- The screener can't list ETFs, so `fetch_universe` adds them from a 5-day daily `yf.download` (last bar price × volume) and ranks them with the stocks; about 17–19 make the top 100.
+- 5-year backtest: ① −13.8% (MDD −43.1%) vs. ② +15.1% (MDD −39.2%); but stocks + all 30 ETFs gave −19.1% and ETFs alone +3.2% (MDD −23%), so the gap is mostly path noise. S&P 500 hold +55%. Told honestly.
+- KR still excludes ETFs.
+
 ## Ideas not done yet (only if the owner asks)
 - **Next step the owner chose: 한국투자증권 (KIS) 모의투자 API**, then a small real account later (the owner first wants to watch the current Yahoo version). They asked about 삼성증권: no personal Open API was found; 키움, 토스, KB, LS have REST APIs, but KIS is recommended (모의투자 server, most docs). Planned design (verify limits in the official docs when connecting):
   - KIS REST quotes are one call per ticker, about 2/s on 모의 and 20/s on 실전; the websocket holds about 40 real-time registrations.
