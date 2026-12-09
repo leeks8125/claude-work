@@ -149,6 +149,10 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
 - The owner asked: "종목은 전날 기준이 아니고 금일기준으로". `load_universe` now refreshes every `UNIVERSE_REFRESH_MIN` (10) minutes during the session (the saved file has `ts`). Yahoo's `regularMarketVolume` is today's cumulative volume once the market is open, so the ranking moves to today's 거래대금 as the day goes on. Right after the open (and in the pre-open call in `run_loop`) it is effectively the previous day's ranking.
 - Known names are reused on refresh (no repeated Naver calls). The log notes only new entrants. A refresh takes about 3 s.
 
+## No preferred shares, account reset (2026-12-09)
+- The owner reset the KR bot account twice ("매수내역 없애주고 다시 천만원부터"), then asked to drop 우선주. `is_preferred()` treats a KR code not ending in `0` as preferred (005935, 18064K, 005387); `fetch_universe` skips them and fills 100 with the next common stocks.
+- How to reset an account: cancel the running Actions run first (otherwise its `pull --rebase` conflicts on the state file), write `bot.new_state(mk)` with `save_state`, clear the log, push, then `gh workflow run stock-bot.yml -f market=KR`. The owner allowed restarting runs for this.
+
 ## Ideas not done yet (only if the owner asks)
 - **Next step the owner chose: 한국투자증권 (KIS) 모의투자 API**, then a small real account later (the owner first wants to watch the current Yahoo version). They asked about 삼성증권: no personal Open API was found; 키움, 토스, KB, LS have REST APIs, but KIS is recommended (모의투자 server, most docs). Planned design (verify limits in the official docs when connecting):
   - KIS REST quotes are one call per ticker, about 2/s on 모의 and 20/s on 실전; the websocket holds about 40 real-time registrations.

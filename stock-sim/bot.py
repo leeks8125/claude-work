@@ -84,11 +84,16 @@ def fetch_universe(mk, known_names=None):
         for offset in (0, 250):
             res = yf.screen(q, sortField=field, sortAsc=False, size=250, offset=offset)
             for x in res.get("quotes", []):
-                if x.get("quoteType") == "EQUITY" and x.get("regularMarketPrice") and x.get("regularMarketVolume"):
+                if x.get("quoteType") == "EQUITY" and x.get("regularMarketPrice") and x.get("regularMarketVolume")                         and not is_preferred(mk, x["symbol"]):
                     pool[x["symbol"]] = x
     rows = sorted(pool.values(), key=lambda x: -x["regularMarketPrice"] * x["regularMarketVolume"])[:r["top_n"]]
     return [{"sym": x["symbol"], "value": x["regularMarketPrice"] * x["regularMarketVolume"],
              "name": (known_names or {}).get(x["symbol"]) or stock_name(mk, x)} for x in rows]
+
+
+def is_preferred(mk, sym):
+    """국장 우선주인지 — 보통주 코드는 항상 0으로 끝나고 우선주는 5·7·9·K 등으로 끝남 (예: 005930 / 005935)."""
+    return mk == "KR" and not sym.split(".")[0].endswith("0")
 
 
 def stock_name(mk, quote):
@@ -140,7 +145,7 @@ def load_universe(mk):
 def rules_text(mk):
     m, r = MARKETS[mk], RULES[mk]
     return [
-        f"종목: 금일 거래대금 상위 {r['top_n']}개 (시가총액 {r['min_cap_text']} 이상, ETF 제외, 장중 {UNIVERSE_REFRESH_MIN}분마다 갱신 · 장 시작 직후는 전날 순위) "
+        f"종목: 금일 거래대금 상위 {r['top_n']}개 (시가총액 {r['min_cap_text']} 이상, ETF{'·우선주' if mk == 'KR' else ''} 제외, 장중 {UNIVERSE_REFRESH_MIN}분마다 갱신 · 장 시작 직후는 전날 순위) "
         f"+ 이미 들고 있는 종목",
         f"자금: 전용 가상 계좌 {money(m, r['start_cash'], 0)}, 한 번 살 때 최대 총 계좌금액의 {r['max_weight']*100:.0f}%",
         f"살 때: 가격이 {r['ma']}일 평균보다 위(오르는 흐름) + 최근 {r['rsi_n']}일 RSI {r['rsi_buy']} 미만(잠깐 떨어짐)",
