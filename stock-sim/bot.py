@@ -9,7 +9,9 @@ GitHub Actions(.github/workflows/stock-bot.yml)가 장 시작 무렵 한 번 실
   python bot.py --backtest --market KR      규칙을 과거 5년 데이터로 시험
 """
 import json
+import os
 import subprocess
+import urllib.request
 import sys
 import time
 from pathlib import Path
@@ -150,6 +152,19 @@ def log(mk, msg):
         fh.write(f"{kst_now():%Y-%m-%d %H:%M:%S} {msg}\n")
 
 
+def notify(title, message, tags):
+    """휴대폰 알림 (ntfy). 채널 이름은 GitHub 비밀값 NTFY_TOPIC에만 있음 — 없으면 아무것도 안 함."""
+    topic = os.environ.get("NTFY_TOPIC")
+    if not topic:
+        return
+    body = json.dumps({"topic": topic, "title": title, "message": message, "tags": tags,
+                       "click": "https://leeks8125.github.io/claude-work/stock-bot/"}).encode("utf-8")
+    try:
+        urllib.request.urlopen(urllib.request.Request("https://ntfy.sh/", data=body), timeout=10)
+    except Exception as e:  # 알림 실패해도 매매는 계속
+        print("알림 실패:", e)
+
+
 # ---------- 시세 ----------
 def daily_closes(mk, tickers):
     """지난 6개월 일봉 종가 — 하루 한 번만 받아서 파일에 저장해 두고 재사용 (1분마다 받지 않도록)."""
@@ -198,6 +213,10 @@ def trade(mk, s, kind, sym, qty, price, reason):
                          "수량": qty, "단가": price, "금액": amount, "실현손익": profit, "이유": reason})
     log(mk, f"{kind} {short(m, sym)} {qty}주 @ {money(m, price)} — {reason}"
         + (f" (손익 {money(m, profit)})" if profit is not None else ""))
+    notify(f"{'🔴 매수' if kind == '매수' else '🔵 매도'} {short(m, sym)} ({m['label']})",
+           f"{qty}주 @ {money(m, price)} · 금액 {money(m, amount)}"
+           + (f"\n실현손익 {money(m, profit)}" if profit is not None else "") + f"\n{reason}",
+           ["chart_with_upwards_trend"] if kind == "매수" else ["moneybag"])
 
 
 def check_once(mk, force=False):
@@ -363,6 +382,8 @@ if __name__ == "__main__":
             print("  똑같이 사서 들고 있기:", {k: round(float(v), 1) for k, v in summary(bh, start).items()})
             if len(tr):
                 print(f"  매매 {len(tr)}번, 승률 {(tr['수익률(%)'] > 0).mean() * 100:.0f}%", tr["이유"].value_counts().to_dict())
+    elif "--test-notify" in args:
+        notify("🤖 자동매매 봇 알림 시험", "이 알림이 보이면 설정 완료! 봇이 사고팔 때 이렇게 알려드려요.", ["white_check_mark"])
     elif "--loop" in args:
         for mk in markets:
             run_loop(mk, push="--push" in args)

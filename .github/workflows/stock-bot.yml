@@ -16,6 +16,10 @@ on:
         default: KR
         type: choice
         options: [KR, US]
+      test_notify:
+        description: '알림 시험만 보내기'
+        type: boolean
+        default: false
 
 permissions:
   contents: write   # 봇 기록(stock-sim/bot-data)을 저장하기 위해
@@ -44,4 +48,7 @@ jobs:
         working-directory: stock-sim
         env:
           PYTHONUNBUFFERED: '1'
-        run: python bot.py --loop --market "$MARKET" --push
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}   # 매매 알림 채널 (GitHub 비밀값)
+        run: |
+          if [ "${{ inputs.test_notify }}" = "true" ]; then python bot.py --test-notify; exit 0; fi
+          python bot.py --loop --market "$MARKET" --push

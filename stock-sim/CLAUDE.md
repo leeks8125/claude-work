@@ -119,6 +119,7 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
 - `stock-bot/index.html` (repo root, Pages): KR/US tabs, status (green dot when checked within 20 min), totals using `last_prices`, holdings with take-profit/stop-loss, history, rules. Reads `../stock-sim/bot-data/*.json`, falling back to raw.githubusercontent. Refreshes every 60 s. Korean colors: red up, blue down.
 - `bot_tab.py` reads the same files from raw.githubusercontent (60 s cache), falling back to the local files. The on/off toggle and reset button were removed: stop with `gh workflow disable stock-bot.yml`, reset by rewriting `bot-data/` and pushing.
 - `markets.py` imports altair/streamlit lazily so the runner only needs `yfinance pandas`.
+- Phone alerts (2026-12-09): `bot.notify()` posts every buy/sell to ntfy.sh (JSON publish, so Korean titles work). The topic name lives **only** in the repo secret `NTFY_TOPIC` (the repo is public; never commit it). No secret means no alert. Test: run the workflow with `test_notify: true`, or locally `NTFY_TOPIC=... python bot.py --test-notify`.
 
 ## Ideas not done yet (only if the owner asks)
 - A chart of total assets over time, built from history or daily snapshots.
