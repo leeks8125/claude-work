@@ -32,10 +32,13 @@ _COMMON = {
     "trend_exit": 0.03,       # 50일 평균보다 3% 넘게 아래면 정리
 }
 RULES = {
+    # tickers: 거래 상위 목록을 못 받을 때만 쓰는 예비 종목
     "US": {**_COMMON, "tickers": ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL"],
-           "start_cash": 10_000.0, "per_trade": 1_800.0},
+           "start_cash": 10_000.0, "per_trade": 1_800.0,
+           "top_n": 100, "region": "us", "min_cap": 2e9, "min_cap_text": "$20억"},
     "KR": {**_COMMON, "tickers": ["005930.KS", "000660.KS", "005380.KS", "035420.KS", "105560.KS"],
-           "start_cash": 10_000_000.0, "per_trade": 1_800_000.0},
+           "start_cash": 10_000_000.0, "per_trade": 1_800_000.0,
+           "top_n": 100, "region": "kr", "min_cap": 5e11, "min_cap_text": "₩5천억"},
 }
 MAX_RUN_MIN = 330         # 실행 한 번이 도는 최대 시간 (GitHub 한도 6시간보다 여유 있게) — 넘으면 다음 실행이 이어받음
 PRE_WAIT_MIN = 40         # 장 시작 전 이 시간 안에 실행되면 장 시작까지 기다림
@@ -64,10 +67,71 @@ def market_day(mk):
     return pd.Timestamp.now(tz=MARKETS[mk]["tz"]).strftime("%Y-%m-%d")
 
 
+def universe_file(mk):
+    return BOT_DATA / f"universe{MARKETS[mk]['suffix']}.json"
+
+
+def fetch_universe(mk):
+    """Yahoo 스크리너로 거래대금(가격×거래량) 상위 top_n 종목 (시가총액 하한, 주식만 — ETF 제외)."""
+    from yfinance import EquityQuery as Q
+    r = RULES[mk]
+    q = Q("and", [Q("eq", ["region", r["region"]]), Q("gt", ["intradaymarketcap", r["min_cap"]])])
+    pool = {}
+    for field in ("dayvolume", "intradaymarketcap"):      # 거래량 많은 종목 + 큰 회사를 모아서
+        for offset in (0, 250):
+            res = yf.screen(q, sortField=field, sortAsc=False, size=250, offset=offset)
+            for x in res.get("quotes", []):
+                if x.get("quoteType") == "EQUITY" and x.get("regularMarketPrice") and x.get("regularMarketVolume"):
+                    pool[x["symbol"]] = x
+    rows = sorted(pool.values(), key=lambda x: -x["regularMarketPrice"] * x["regularMarketVolume"])[:r["top_n"]]
+    return [{"sym": x["symbol"], "value": x["regularMarketPrice"] * x["regularMarketVolume"],
+             "name": stock_name(mk, x)} for x in rows]
+
+
+def stock_name(mk, quote):
+    """국장은 한글 이름 (목록에 없으면 네이버 증권에서), 미장은 티커 그대로."""
+    sym = quote["symbol"]
+    if mk != "KR":
+        return sym
+    known = short(MARKETS[mk], sym)
+    if known != sym.split(".")[0]:
+        return known
+    try:
+        req = urllib.request.Request(f"https://m.stock.naver.com/api/stock/{sym.split('.')[0]}/basic",
+                                     headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=5) as res:
+            return json.loads(res.read())["stockName"]
+    except Exception:
+        return (quote.get("shortName") or sym).strip()
+
+
+def load_universe(mk):
+    """오늘 쓸 종목 목록 — 거래일마다 한 번 새로 받고 bot-data에 저장 (실패하면 이전 목록 → 예비 종목)."""
+    f, today = universe_file(mk), market_day(mk)
+    saved = json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
+    if saved and saved.get("date") == today:
+        return saved["list"]
+    try:
+        lst = fetch_universe(mk)
+        if len(lst) < 10:
+            raise ValueError(f"종목이 {len(lst)}개뿐")
+        f.parent.mkdir(exist_ok=True)
+        f.write_text(json.dumps({"date": today, "made": kst_str(), "list": lst}, ensure_ascii=False, indent=1),
+                     encoding="utf-8")
+        log(mk, f"오늘의 종목 {len(lst)}개 갱신 (1위 {lst[0]['name']})")
+        return lst
+    except Exception as e:
+        log(mk, f"종목 목록 갱신 실패: {e!r}")
+        if saved:
+            return saved["list"]
+        return [{"sym": t, "value": 0, "name": short(MARKETS[mk], t)} for t in RULES[mk]["tickers"]]
+
+
 def rules_text(mk):
     m, r = MARKETS[mk], RULES[mk]
     return [
-        f"종목: {', '.join(short(m, t) for t in r['tickers'])}",
+        f"종목: 전날 거래대금 상위 {r['top_n']}개 (시가총액 {r['min_cap_text']} 이상, ETF 제외, 매일 장 전 갱신) "
+        f"+ 이미 들고 있는 종목",
         f"자금: 전용 가상 계좌 {money(m, r['start_cash'], 0)}, 한 종목에 최대 {money(m, r['per_trade'], 0)}",
         f"살 때: 가격이 {r['ma']}일 평균보다 위(오르는 흐름) + 최근 {r['rsi_n']}일 RSI {r['rsi_buy']} 미만(잠깐 떨어짐)",
         f"팔 때: +{r['take_profit']*100:.0f}% 익절 / -{r['stop_loss']*100:.0f}% 손절 / "
@@ -172,15 +236,20 @@ def daily_closes(mk, tickers):
     """지난 6개월 일봉 종가 — 하루 한 번만 받아서 파일에 저장해 두고 재사용 (1분마다 받지 않도록)."""
     cache = data_file(MARKETS[mk], "daily_cache", "pkl")
     today = market_day(mk)
+    close = None
     if cache.exists():
         saved = pd.read_pickle(cache)
-        if saved.get("date") == today and list(saved["close"].columns) == sorted(tickers):
-            return saved["close"]
-    close = yf.download(tickers, period="6mo", interval="1d", progress=False, auto_adjust=True)["Close"]
-    close = close[sorted(tickers)]
-    close.index = close.index.tz_localize(None) if close.index.tz is not None else close.index
-    cache.parent.mkdir(exist_ok=True)
-    pd.to_pickle({"date": today, "close": close}, cache)
+        if saved.get("date") == today:
+            close = saved["close"]
+    missing = [t for t in tickers if close is None or t not in close.columns]
+    if missing:                                   # 처음이거나 새 종목이 생겼을 때만 그 종목만 받음
+        new = yf.download(missing, period="6mo", interval="1d", progress=False, auto_adjust=True)["Close"]
+        if isinstance(new, pd.Series):
+            new = new.to_frame(missing[0])
+        new.index = new.index.tz_localize(None) if new.index.tz is not None else new.index
+        close = new if close is None else close.join(new, how="outer")
+        cache.parent.mkdir(exist_ok=True)
+        pd.to_pickle({"date": today, "close": close}, cache)
     return close
 
 
@@ -197,8 +266,10 @@ def live_prices(mk, tickers):
 
 
 # ---------- 실전 (가상 계좌) ----------
-def trade(mk, s, kind, sym, qty, price, reason):
+def trade(mk, s, kind, sym, qty, price, reason, name=None):
     m = MARKETS[mk]
+    name = name or s.get("names", {}).get(sym) or short(m, sym)
+    s.setdefault("names", {})[sym] = name
     gross = qty * price
     now = kst_str()
     if kind == "매수":
@@ -211,11 +282,11 @@ def trade(mk, s, kind, sym, qty, price, reason):
         h = s["holdings"].pop(sym)
         s["cash"] += gross - fee
         amount, profit = gross - fee, gross - fee - h["cost"]
-    s["history"].append({"시간": now, "거래일": market_day(mk), "구분": kind, "종목": short(m, sym), "코드": sym,
+    s["history"].append({"시간": now, "거래일": market_day(mk), "구분": kind, "종목": name, "코드": sym,
                          "수량": qty, "단가": price, "금액": amount, "실현손익": profit, "이유": reason})
-    log(mk, f"{kind} {short(m, sym)} {qty}주 @ {money(m, price)} — {reason}"
+    log(mk, f"{kind} {name} {qty}주 @ {money(m, price)} — {reason}"
         + (f" (손익 {money(m, profit)})" if profit is not None else ""))
-    notify(f"{'🔴 매수' if kind == '매수' else '🔵 매도'} {short(m, sym)} ({m['label']})",
+    notify(f"{'🔴 매수' if kind == '매수' else '🔵 매도'} {name} ({m['label']})",
            f"{qty}주 @ {money(m, price)} · 금액 {money(m, amount)}"
            + (f"\n실현손익 {money(m, profit)}" if profit is not None else "") + f"\n{reason}",
            ["chart_with_upwards_trend"] if kind == "매수" else ["moneybag"])
@@ -234,22 +305,27 @@ def check_once(mk, force=False):
         save_state(mk, s)
         return s["last_note"]
 
-    prices, fresh = live_prices(mk, r["tickers"])
+    uni = load_universe(mk)
+    names = {u["sym"]: u["name"] for u in uni}
+    tickers = list(dict.fromkeys([u["sym"] for u in uni] + list(s["holdings"])))   # 거래대금 순 + 보유 종목
+    prices, fresh = live_prices(mk, tickers)
     if not force and not fresh:
         s["last_note"] = "휴장 또는 시세 없음 — 매매 안 함"
         save_state(mk, s)
         return s["last_note"]
-    daily = daily_closes(mk, r["tickers"])
+    daily = daily_closes(mk, tickers)
 
     today = market_day(mk)
     sold_today = {x.get("코드", x["종목"]) for x in s["history"]
                   if x["구분"] == "매도" and x.get("거래일", x["시간"][:10]) == today}
-    notes = []
-    for sym in r["tickers"]:
+    checked, no_data, near = 0, 0, []
+    s["last_prices"] = {}
+    for sym in tickers:
         hist = daily[sym].dropna() if sym in daily else pd.Series(dtype=float)
-        if hist.empty or sym not in prices:
-            notes.append(f"{short(m, sym)} 데이터 없음")
+        if len(hist) < r["ma"] or sym not in prices:
+            no_data += 1
             continue
+        checked += 1
         price = prices[sym]
         s.setdefault("last_prices", {})[sym] = price
         close = hist.copy()
@@ -269,9 +345,14 @@ def check_once(mk, force=False):
         elif sym not in sold_today and should_buy(price, ma_v, rsi_v, r):
             qty = int(min(r["per_trade"], s["cash"]) // (price * (1 + m["fee_buy"])))
             if qty >= 1:
-                trade(mk, s, "매수", sym, qty, price, f"{r['ma']}일 평균 {money(m, ma_v)} 위 + RSI {rsi_v:.0f}")
-        notes.append(f"{short(m, sym)} {money(m, price)} RSI {rsi_v:.0f}")
-    s["last_note"] = " · ".join(notes)
+                trade(mk, s, "매수", sym, qty, price, f"{r['ma']}일 평균 {money(m, ma_v)} 위 + RSI {rsi_v:.0f}",
+                      names.get(sym))
+        if sym not in s["holdings"] and pd.notna(ma_v) and price > ma_v and pd.notna(rsi_v):
+            near.append((rsi_v, names.get(sym, short(m, sym))))      # 오르는 흐름인 종목 (RSI 낮을수록 살 때에 가까움)
+    near.sort()
+    s["last_note"] = (f"{checked}종목 확인 · 오르는 흐름 {len(near)}개 · 보유 {len(s['holdings'])}개"
+                      + (f" · 데이터 없음 {no_data}개" if no_data else "")
+                      + (" · 살 때에 가까운 종목: " + ", ".join(f"{n} RSI {v:.0f}" for v, n in near[:3]) if near else ""))
     save_state(mk, s)
     return s["last_note"]
 
@@ -302,6 +383,7 @@ def run_loop(mk, push=False):
         wait = (start - now).total_seconds()
         if wait > PRE_WAIT_MIN * 60:
             print(mk, f"장 시작까지 {wait / 60:.0f}분 — 이번 실행은 건너뜀"); return
+        load_universe(mk)   # 장 시작 전에 전날 거래대금 기준으로 오늘의 종목을 정해 둠
         print(mk, f"장 시작까지 {wait / 60:.0f}분 기다림"); time.sleep(wait)
     if pd.Timestamp.now(tz=m["tz"]) >= end:
         print(mk, "오늘 운영 시간이 이미 끝남 — 종료"); return
@@ -339,12 +421,18 @@ def run_loop(mk, push=False):
 
 
 # ---------- 백테스트 (일봉 종가 기준) ----------
-def backtest(mk, years=5, r=None):
+def backtest(mk, years=5, r=None, tickers=None):
+    """주의: 종목은 '오늘' 기준 거래대금 상위라서, 과거에 이 종목들이 잘될 줄 미리 안 셈 (실제보다 좋게 나올 수 있음)."""
     m, r = MARKETS[mk], r or RULES[mk]
+    tickers = tickers or [u["sym"] for u in load_universe(mk)]
     start = (pd.Timestamp.now() - pd.Timedelta(days=int(365.25 * years) + 120)).strftime("%Y-%m-%d")
-    closes = pd.DataFrame({t: yf.Ticker(t).history(start=start)["Close"] for t in r["tickers"]})
-    closes.index = closes.index.tz_localize(None)
-    closes = closes.dropna()
+    closes = yf.download(tickers, start=start, interval="1d", progress=False, auto_adjust=True)["Close"]
+    if isinstance(closes, pd.Series):
+        closes = closes.to_frame(tickers[0])
+    closes.index = closes.index.tz_localize(None) if closes.index.tz is not None else closes.index
+    closes = closes.dropna(how="all").ffill()        # 상장 전 기간은 NaN으로 남아서 건너뜀
+    tickers = [t for t in tickers if t in closes.columns and closes[t].notna().sum() > r["ma"]]
+    r = {**r, "tickers": tickers}
     ind = {t: indicators(closes[t], r) for t in r["tickers"]}
     begin = closes.index[closes.index >= pd.Timestamp.now() - pd.Timedelta(days=int(365.25 * years))][0]
     days = closes.loc[begin:].index
@@ -353,6 +441,8 @@ def backtest(mk, years=5, r=None):
     for d in days:
         for t in r["tickers"]:
             p = closes.at[d, t]
+            if pd.isna(p):
+                continue
             ma_v, rsi_v = ind[t][0].at[d], ind[t][1].at[d]
             if t in hold:
                 why = exit_reason(p, hold[t]["entry"], ma_v, r)
@@ -370,8 +460,9 @@ def backtest(mk, years=5, r=None):
                     hold[t] = {"qty": qty, "entry": p, "cost": cost, "date": d}
         eq.append(cash + sum(h["qty"] * closes.at[d, t] for t, h in hold.items()))
     equity = pd.Series(eq, index=days)
-    per = r["start_cash"] / len(r["tickers"])
-    bh = sum(per * (1 - m["fee_buy"]) * closes.loc[days, t] / closes.at[days[0], t] for t in r["tickers"])
+    full = [t for t in r["tickers"] if pd.notna(closes.at[days[0], t])]   # 비교용: 처음부터 있던 종목을 똑같이 사서 들고 있기
+    per = r["start_cash"] / len(full)
+    bh = sum(per * (1 - m["fee_buy"]) * closes.loc[days, t] / closes.at[days[0], t] for t in full)
     return equity, bh, pd.DataFrame(trades)
 
 

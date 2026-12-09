@@ -112,6 +112,7 @@ function render(mk, s) {
   if (!s) { view.innerHTML = '<div class="box empty">아직 기록이 없거나 불러오지 못했어요.</div>'; return; }
   const start = s.start_cash, lp = s.last_prices || {};
   const shortName = sym => {
+    if ((s.names || {})[sym]) return s.names[sym];
     const h = (s.history || []).find(x => x["코드"] === sym);
     return h ? h["종목"] : sym.replace(/\.(KS|KQ)$/, "");
   };

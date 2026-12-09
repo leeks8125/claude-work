@@ -35,11 +35,13 @@ def load_remote_state(mk):
 
 @st.cache_data(ttl=86400, show_spinner=False)
 def cached_backtest(mk):
-    return bot.backtest(mk, 5)
+    text = fetch(bot.universe_file(mk).name)          # 봇이 오늘 쓰는 종목 목록 (GitHub)
+    uni = json.loads(text)["list"] if text else bot.fetch_universe(mk)
+    return bot.backtest(mk, 5, tickers=[u["sym"] for u in uni])
 
 
 def perf_chart(m, eq, bh, start):
-    names = ["자동매매 규칙", "5종목 사서 들고 있기"]
+    names = ["자동매매 규칙", "같은 종목 나눠 사서 들고 있기"]
     df = pd.DataFrame({names[0]: eq, names[1]: bh}).rename_axis("날짜").reset_index()
     long = df.melt("날짜", var_name="방식", value_name="금액")
     hover = alt.selection_point(nearest=True, on="pointerover", fields=["날짜"], empty=False)
@@ -82,7 +84,7 @@ def render(m, quote):
         cur = q["price"] if q else s.get("last_prices", {}).get(sym, h["entry"])
         value = cur * h["qty"]
         stock_value += value
-        rows.append({"종목": short(m, sym), "수량": h["qty"], "산 가격": h["entry"], "현재가": cur,
+        rows.append({"종목": s.get("names", {}).get(sym, short(m, sym)), "수량": h["qty"], "산 가격": h["entry"], "현재가": cur,
                      "익절 가격": h["entry"] * (1 + r["take_profit"]),
                      "손절 가격": h["entry"] * (1 - r["stop_loss"]),
                      "평가손익": value - h["cost"], "수익률(%)": (value / h["cost"] - 1) * 100, "산 시각": h["bought"]})
@@ -118,15 +120,16 @@ def render(m, quote):
         a, b = bot.summary(eq, start), bot.summary(bh, start)
         k1, k2, k3 = st.columns(3)
         k1.metric("자동매매 규칙", money(m, a["최종 금액"], 0), f"{a['총 수익률(%)']:+.1f}%")
-        k2.metric("5종목 사서 들고 있기", money(m, b["최종 금액"], 0), f"{b['총 수익률(%)']:+.1f}%")
+        k2.metric("같은 종목 나눠 사서 들고 있기", money(m, b["최종 금액"], 0), f"{b['총 수익률(%)']:+.1f}%")
         k3.metric("가장 크게 떨어졌을 때", f"{a['최대 낙폭(%)']:.1f}%", f"들고 있기는 {b['최대 낙폭(%)']:.1f}%",
                   delta_color="off")
         st.altair_chart(perf_chart(m, eq, bh, start), width="stretch")
         if len(tr):
             st.caption(f"매매 {len(tr)}번 · 승률 {(tr['수익률(%)'] > 0).mean() * 100:.0f}% · "
                        + " · ".join(f"{k} {v}번" for k, v in tr["이유"].value_counts().items()))
-        st.info("이 규칙은 떨어질 때만 사서 대부분 현금으로 쉬기 때문에, 크게 떨어지는 일은 적지만 "
-                "꾸준히 오르는 시장에서는 그냥 들고 있기보다 수익이 훨씬 작았어요. 과거 결과가 앞으로를 보장하지 않아요.")
+        st.info("이 규칙은 떨어질 때만 사서 자주 손절하기 때문에, 그냥 들고 있기보다 수익이 훨씬 작았어요. "
+                "또 종목을 '오늘' 거래대금 상위로 골랐기 때문에 과거에 이미 잘된 종목이 많이 들어 있어서, "
+                "이 백테스트는 실제보다 좋게 나왔을 수 있어요. 과거 결과가 앞으로를 보장하지 않아요.")
 
     with st.expander("🛠️ 봇 로그 / 규칙 바꾸기·멈추기"):
         text = fetch(bot.log_file(mk).name) if remote else None

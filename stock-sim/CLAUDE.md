@@ -125,6 +125,16 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
 - The owner asked to check "정규장 시작부터 정규장 종료까지" instead of the first 2 hours. `markets.close` was added (US 16:00 ET, KR 15:30 KST) and `window()` now returns open→close; `WINDOW_HOURS` is gone.
 - A GitHub job lasts at most 6 h, and a session is 6.5 h. So `run_loop` stops after `MAX_RUN_MIN` (330) and pushes without writing "오늘 운영 끝"; a second cron (`0 3 * * 1-5` KR = 12:00 KST, `30 17 * * 1-5` US = 12:30/13:30 ET) sits pending in the same concurrency group and takes over until the close. Holidays: the second run exits after its first check (no fresh data, past open + 45 min). Job timeout is 350 min.
 
+## Universe = top 100 by trading value (2026-12-09)
+- The owner asked for "종목도 거래상위100건". Each market now trades the **top 100 by 거래대금 (price × volume)** instead of 5 fixed stocks. `RULES[mk]["tickers"]` is only a fallback.
+- `fetch_universe(mk)`: `yf.screen` with region + `intradaymarketcap` > `min_cap` (KR ₩5천억, US $20억), pools the top 500 by `dayvolume` and top 500 by market cap, keeps `quoteType == EQUITY` (no ETFs), sorts by price × volume. KR names come from `KR_NAMES`, else Naver (`m.stock.naver.com/api/stock/<code>/basic` → `stockName`); US names are tickers.
+- `load_universe(mk)` refreshes once per exchange day and saves `bot-data/universe{_kr}.json` (public). `run_loop` calls it **before the open**, so the ranking is the previous day's; a mid-day manual run ranks by partial-day volume.
+- `check_once` checks universe ∪ holdings (~5 s per minute for 100 tickers). Held stocks that fall out of the top 100 are still watched until sold. `last_note` is now a summary (checked / uptrend count / holdings / 3 closest to a buy). `state["names"]` maps codes to names for the app and web page.
+- `daily_closes` caches per day and downloads only missing tickers.
+- `backtest(mk, years, tickers=...)` uses one batch `yf.download`; tickers listed later are skipped until they have data. **Look-ahead bias**: today's top 100 already includes past winners, so results flatter the rule. Results on 2026-12-09:
+  - KR: bot +81.8% (MDD −22.5%, 937 trades, 37% win) vs. hold-the-same-100 +401% (MDD −52.6%).
+  - US: bot −8.8% (MDD −46%, 603 trades, 37% win) vs. hold +173% (MDD −29.8%). Fees (0.25% each way) and frequent stop-losses eat the edge. The owner was told honestly.
+
 ## Ideas not done yet (only if the owner asks)
 - A chart of total assets over time, built from history or daily snapshots.
 - Fractional shares, or limit orders.
