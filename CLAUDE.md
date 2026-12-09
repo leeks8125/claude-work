@@ -53,11 +53,12 @@ Run the whole setup without asking for each step. Then report in Korean what was
 5. **Packages**:
    - `python -m pip install --user -r stock-sim/requirements.txt`
    - Dev tools: `python -m pip install --user playwright`. Playwright uses the installed Edge through `channel="msedge"`, so no browser download is needed.
-6. **Verify**:
+6. **Auto-trading bot**: register the 30-minute task with `powershell -ExecutionPolicy Bypass -File stock-sim/setup_bot_task.ps1`. Check it with `Get-ScheduledTask StockSimBot`. Tell the owner the PC must stay on overnight (US market hours are 23:30–06:00 KST).
+7. **Verify**:
    - Run the AppTest check from `stock-sim/CLAUDE.md`: buy, sell, oversell, bad ticker. Back up and restore any `data/portfolio.json`.
    - Start the app in the background: `python -m streamlit run app.py --server.headless true --server.address localhost` from `stock-sim/`.
    - Confirm http://localhost:8501 responds, then open it in the browser.
-7. Tell the owner:
+8. Tell the owner:
    - Trades (`data/portfolio.json`) are separate on each PC.
    - Next time they can double-click `stock-sim\run.bat` or say "모의투자 열어줘".
    - Next steps on the roadmap are in `stock-sim/CLAUDE.md`.

@@ -12,6 +12,7 @@ import streamlit as st
 import yfinance as yf
 
 import backtest
+import bot_tab
 
 START_CASH = 10_000.0          # 시작 자금 (달러)
 FEE_RATE = 0.0025              # 매매 수수료 0.25% (국내 증권사 미국주식 수수료 수준)
@@ -100,11 +101,14 @@ st.title("📈 미국주식 모의투자")
 st.caption(f"가상의 {money(START_CASH)}로 실제 미국 주가를 사고팔아 보는 연습장 · 수수료 {FEE_RATE*100:.2f}% · "
            "주가는 Yahoo Finance 기준(약 15분 지연)")
 
-tab_trade, tab_bt = st.tabs(["💸 모의투자", "🧪 백테스트"])
+tab_trade, tab_bot, tab_bt = st.tabs(["💸 모의투자", "🤖 자동매매", "🧪 백테스트"])
 
 # 백테스트 탭을 먼저 그림 (모의투자 탭에서 st.stop()이 나와도 백테스트는 보이도록)
 with tab_bt:
     backtest.render(st.session_state.get("sym", "AAPL"))
+
+with tab_bot:
+    bot_tab.render(quote, usd_krw)
 
 with tab_trade:
     # 자동 새로고침 설정

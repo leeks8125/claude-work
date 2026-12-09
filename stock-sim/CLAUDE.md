@@ -50,6 +50,29 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
   - Example: AAPL over 5y, daily, MA 5/20. 68 trades, $1,842 in fees, $11,295 vs. $20,459 for buy-and-hold.
 - Unit checks: holding all the time must equal buy-and-hold, and one round trip = 1.1 × 0.99².
 
+## Auto-trading bot (`bot.py`, `bot_tab.py`), added 2026-12-09
+- The owner asked for "내가 기준을 정해주면 니가 하는" trading and left the rules to Claude ("알아서 정해줘").
+- The rules live in `bot.RULES`. Live trading and the backtest share `indicators` / `should_buy` / `exit_reason`, so they always match.
+  - Tickers: AAPL, MSFT, NVDA, AMZN, GOOGL. Separate virtual account of $10,000, at most $1,800 per buy, whole shares.
+  - Buy when price > 50-day MA **and** 5-day RSI < 30 (a dip inside an uptrend). Don't re-buy a ticker sold the same day.
+  - Sell on +8% (익절), on −4% (손절), or when price < 50-day MA × 0.97 (추세 이탈). Fee 0.25% each way.
+  - The first draft used RSI14 < 40, which traded only 3 times in 5 years. Six variants were compared, and RSI5 < 30 was picked because it trades about monthly and sits in the middle of the results, not at the top, to avoid overfitting.
+  - 5-year backtest of the chosen rule: 57 trades, +12% (MDD −9.7%), vs. equal-weight buy-and-hold +124% (MDD −42%). The owner was told this honestly.
+- State is kept in `data/bot_portfolio.json` (gitignored), with the same shape as the manual account plus `entry`, `bought`, `이유`, `enabled`, `last_check`, `last_note`. The log is in `data/bot_log.txt`.
+- How it runs:
+  - Windows Task Scheduler task `StockSimBot` runs `pythonw bot.py --once` every 30 minutes. It runs on battery, with a 10-minute limit.
+  - Register it with `setup_bot_task.ps1`, and remove it with `-Remove`. The file must stay UTF-8 **with BOM**, or Windows PowerShell 5.1 garbles the Korean text.
+  - `market_open()` treats the market as open if the last SPY 5-minute bar is under 20 minutes old. This handles weekends and holidays.
+  - `--force` skips that check, for tests only. `--backtest` prints the 5-year result.
+- The 🤖 자동매매 tab shows:
+  - the rules and an on/off toggle (`enabled`)
+  - the last check time and note
+  - the bot account metrics and holdings, with take-profit and stop-loss prices
+  - the trade log with reasons
+  - the cached 5-year backtest chart (blue = bot, orange = hold)
+  - the log tail, and a reset option
+- To test it, run the scratch-style checks: rule unit tests, buy/sell accounting, `check_once()` closed and forced, and the disabled state. Back up and restore the real `bot_portfolio.json` and `bot_log.txt` around tests.
+
 ## Ideas not done yet (only if the owner asks)
 - A chart of total assets over time, built from history or daily snapshots.
 - Fractional shares, or limit orders.
