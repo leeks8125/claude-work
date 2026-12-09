@@ -1,6 +1,8 @@
 # 주식 모의투자 자동매매 봇 (stock-sim/bot.py)
-# 장 시작 조금 전에 한 번 시작해서, 장 시작 후 2시간 동안 1분마다 확인하고 기록을 저장한다.
+# 장 시작 조금 전에 시작해서, 정규장 끝까지 1분마다 확인하고 기록을 저장한다.
 # GitHub 예약은 몇 분 늦게 시작될 수 있어서 15분 일찍 예약하고, 봇이 장 시작까지 기다린다.
+# 실행 한 번은 최대 6시간이라 (정규장은 6시간 30분) 장 중간에 두 번째 실행을 예약해 둔다.
+# 두 번째 실행은 같은 시장의 첫 실행이 끝날 때까지 대기열에서 기다렸다가 이어받는다 (concurrency).
 name: 주식 자동매매 봇
 
 on:
@@ -8,6 +10,8 @@ on:
     - cron: '45 23 * * 0-4'   # 국장: 한국 시간 평일 08:45 (09:00 개장)
     - cron: '15 13 * * 1-5'   # 미장 서머타임 기간: 뉴욕 09:15 (09:30 개장)
     - cron: '15 14 * * 1-5'   # 미장 평소: 뉴욕 09:15 (09:30 개장) — 맞지 않는 쪽은 봇이 바로 종료
+    - cron: '0 3 * * 1-5'     # 국장 이어받기: 한국 시간 12:00 (첫 실행이 끝나면 15:30까지)
+    - cron: '30 17 * * 1-5'   # 미장 이어받기: 뉴욕 12:30 또는 13:30 (첫 실행이 끝나면 16:00까지)
   workflow_dispatch:
     inputs:
       market:
@@ -27,11 +31,11 @@ permissions:
 jobs:
   bot:
     runs-on: ubuntu-latest
-    timeout-minutes: 200
+    timeout-minutes: 350
     env:
-      MARKET: ${{ inputs.market || (github.event.schedule == '45 23 * * 0-4' && 'KR' || 'US') }}
+      MARKET: ${{ inputs.market || ((github.event.schedule == '45 23 * * 0-4' || github.event.schedule == '0 3 * * 1-5') && 'KR' || 'US') }}
     concurrency:
-      group: stock-bot-${{ inputs.market || (github.event.schedule == '45 23 * * 0-4' && 'KR' || 'US') }}
+      group: stock-bot-${{ inputs.market || ((github.event.schedule == '45 23 * * 0-4' || github.event.schedule == '0 3 * * 1-5') && 'KR' || 'US') }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
@@ -44,7 +48,7 @@ jobs:
         run: |
           git config user.name "stock-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-      - name: 봇 실행 (장 시작 후 2시간, 1분마다)
+      - name: 봇 실행 (정규장 동안 1분마다)
         working-directory: stock-sim
         env:
           PYTHONUNBUFFERED: '1'

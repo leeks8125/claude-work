@@ -1,10 +1,11 @@
 """자동매매 봇 — 정해진 규칙대로 가상 계좌에서 알아서 사고판다 (미장·국장 각각 전용 계좌).
 
 GitHub Actions(.github/workflows/stock-bot.yml)가 장 시작 무렵 한 번 실행하면,
-장 시작 후 2시간 동안 1분마다 확인하고 기록(stock-sim/bot-data/)을 GitHub에 저장한다.
+정규장 시작부터 끝까지 1분마다 확인하고 기록(stock-sim/bot-data/)을 GitHub에 저장한다.
+GitHub 실행 한 번은 최대 6시간이라, 장 중간에 예약된 두 번째 실행이 이어받는다.
 
 실행:
-  python bot.py --loop --market KR --push   장 시작 후 2시간 동안 1분마다 확인 + GitHub 저장 (서버용)
+  python bot.py --loop --market KR --push   정규장 동안 1분마다 확인 + GitHub 저장 (서버용)
   python bot.py --once --market KR          지금 한 번만 확인 (운영 시간 밖이면 확인만)
   python bot.py --backtest --market KR      규칙을 과거 5년 데이터로 시험
 """
@@ -36,7 +37,7 @@ RULES = {
     "KR": {**_COMMON, "tickers": ["005930.KS", "000660.KS", "005380.KS", "035420.KS", "105560.KS"],
            "start_cash": 10_000_000.0, "per_trade": 1_800_000.0},
 }
-WINDOW_HOURS = 2          # 장 시작 후 몇 시간 동안만 매매할지
+MAX_RUN_MIN = 330         # 실행 한 번이 도는 최대 시간 (GitHub 한도 6시간보다 여유 있게) — 넘으면 다음 실행이 이어받음
 PRE_WAIT_MIN = 40         # 장 시작 전 이 시간 안에 실행되면 장 시작까지 기다림
 BOT_DATA = Path(__file__).parent / "bot-data"   # GitHub에 저장되는 봇 기록 (웹페이지도 이걸 읽음)
 KST = "Asia/Seoul"
@@ -71,21 +72,22 @@ def rules_text(mk):
         f"살 때: 가격이 {r['ma']}일 평균보다 위(오르는 흐름) + 최근 {r['rsi_n']}일 RSI {r['rsi_buy']} 미만(잠깐 떨어짐)",
         f"팔 때: +{r['take_profit']*100:.0f}% 익절 / -{r['stop_loss']*100:.0f}% 손절 / "
         f"{r['ma']}일 평균보다 {r['trend_exit']*100:.0f}% 넘게 아래로 내려가면 정리",
-        f"확인: {m['bot_window_text']} 동안 1분마다 (이 시간 밖에서는 사지도 팔지도 않음) · "
+        f"확인: {m['bot_window_text']}, 1분마다 (이 시간 밖에서는 사지도 팔지도 않음) · "
         f"판 종목은 그날 다시 사지 않음 · {m['fee_text']}",
     ]
 
 
 def window(mk, now=None):
-    """오늘(거래소 현지) 운영 시작·끝 시각."""
+    """오늘(거래소 현지) 정규장 시작·끝 시각."""
     m = MARKETS[mk]
     now = (now or pd.Timestamp.now(tz=m["tz"])).tz_convert(m["tz"])
-    start = now.normalize() + pd.Timedelta(hours=m["open"][0], minutes=m["open"][1])
-    return start, start + pd.Timedelta(hours=WINDOW_HOURS)
+    day = now.normalize()
+    return (day + pd.Timedelta(hours=m["open"][0], minutes=m["open"][1]),
+            day + pd.Timedelta(hours=m["close"][0], minutes=m["close"][1]))
 
 
 def in_window(mk, now=None):
-    """거래소 현지 시각 기준, 평일 장 시작 후 WINDOW_HOURS 시간 안인지."""
+    """거래소 현지 시각 기준, 평일 정규장 시간 안인지."""
     m = MARKETS[mk]
     now = (now or pd.Timestamp.now(tz=m["tz"])).tz_convert(m["tz"])
     if now.weekday() >= 5:
@@ -274,7 +276,7 @@ def check_once(mk, force=False):
     return s["last_note"]
 
 
-# ---------- 서버용: 2시간 동안 1분마다 + GitHub 저장 ----------
+# ---------- 서버용: 정규장 동안 1분마다 + GitHub 저장 ----------
 def git_push(msg):
     """봇 기록만 커밋하고 push (다른 사람이 그사이 push했으면 받아서 다시 시도)."""
     subprocess.run(["git", "add", str(BOT_DATA)], check=True)
@@ -293,6 +295,7 @@ def run_loop(mk, push=False):
     m = MARKETS[mk]
     now = pd.Timestamp.now(tz=m["tz"])
     start, end = window(mk, now)
+    stop_at = now + pd.Timedelta(minutes=MAX_RUN_MIN)   # 이 실행이 멈출 시각 (그 뒤는 다음 실행이 이어받음)
     if now.weekday() >= 5:
         print(mk, "주말 — 종료"); return
     if now < start:
@@ -304,7 +307,11 @@ def run_loop(mk, push=False):
         print(mk, "오늘 운영 시간이 이미 끝남 — 종료"); return
 
     n_hist, last_push = len(load_state(mk)["history"]), 0.0
+    handoff = False
     while pd.Timestamp.now(tz=m["tz"]) < end:
+        if pd.Timestamp.now(tz=m["tz"]) >= stop_at:
+            handoff = True
+            break
         try:
             note = check_once(mk)
         except Exception as e:  # 한 번 실패해도 다음 분에 다시 시도
@@ -319,6 +326,11 @@ def run_loop(mk, push=False):
         if note.startswith("휴장") and pd.Timestamp.now(tz=m["tz"]) > start + pd.Timedelta(minutes=45):
             print(mk, "휴장으로 판단 — 종료"); break
         time.sleep(60 - time.time() % 60 + 1)    # 다음 1분 정각까지
+    if handoff:   # 장이 아직 안 끝났으면 기록만 저장하고, 대기 중인 다음 실행이 이어받음
+        print(mk, "실행 시간 한도 — 다음 실행이 이어받음")
+        if push:
+            git_push(f"자동매매 {mk}: 확인 기록 (다음 실행으로 이어짐)")
+        return
     s = load_state(mk)
     s["last_note"] = f"오늘 운영 끝 ({kst_str()}) · " + (s.get("last_note") or "")
     save_state(mk, s)

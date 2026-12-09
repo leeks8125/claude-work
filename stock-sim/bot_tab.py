@@ -71,7 +71,7 @@ def render(m, quote):
 
     st.caption(f"마지막 확인: {s.get('last_check') or '아직 없음'} · {s.get('last_note') or ''}"
                + ("" if remote else " (GitHub 기록을 못 읽어서 이 PC의 파일을 보여줘요)"))
-    st.caption(f"⏰ 봇은 **GitHub 서버**에서 장 시작 후 2시간 동안 1분마다 돌아요 "
+    st.caption(f"⏰ 봇은 **GitHub 서버**에서 정규장 시작부터 끝까지 1분마다 돌아요 "
                f"({m['bot_window_text'].split(': ')[-1]}). **PC를 꺼도 돼요.** 기록은 약 10분마다(매매하면 바로) 저장돼요. "
                f"GitHub 예약이라 시작이 몇 분 늦을 수 있고, 시세가 {m['delay']}이에요. "
                f"[📱 휴대폰으로 보기]({WEB_PAGE}) · [⚙️ 실행 기록]({ACTIONS})")

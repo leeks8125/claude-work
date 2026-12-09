@@ -121,6 +121,10 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
 - `markets.py` imports altair/streamlit lazily so the runner only needs `yfinance pandas`.
 - Phone alerts (2026-12-09): `bot.notify()` posts every buy/sell to ntfy.sh (JSON publish, so Korean titles work). The topic name lives **only** in the repo secret `NTFY_TOPIC` (the repo is public; never commit it). No secret means no alert. Test: run the workflow with `test_notify: true`, or locally `NTFY_TOPIC=... python bot.py --test-notify`.
 
+## Full regular session (2026-12-09)
+- The owner asked to check "정규장 시작부터 정규장 종료까지" instead of the first 2 hours. `markets.close` was added (US 16:00 ET, KR 15:30 KST) and `window()` now returns open→close; `WINDOW_HOURS` is gone.
+- A GitHub job lasts at most 6 h, and a session is 6.5 h. So `run_loop` stops after `MAX_RUN_MIN` (330) and pushes without writing "오늘 운영 끝"; a second cron (`0 3 * * 1-5` KR = 12:00 KST, `30 17 * * 1-5` US = 12:30/13:30 ET) sits pending in the same concurrency group and takes over until the close. Holidays: the second run exits after its first check (no fresh data, past open + 45 min). Job timeout is 350 min.
+
 ## Ideas not done yet (only if the owner asks)
 - A chart of total assets over time, built from history or daily snapshots.
 - Fractional shares, or limit orders.
