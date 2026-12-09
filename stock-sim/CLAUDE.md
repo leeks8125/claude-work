@@ -110,6 +110,16 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
   - Unit test: the window logic was checked with 12 cases covering boundaries, weekends, and DST.
 - The backtest still uses daily closes, so it approximates the intraday live rule.
 
+## Bot moved to GitHub Actions (2026-12-09)
+- The owner wanted the bot to run with the PC off and to see it from any PC or phone. This supersedes the Task Scheduler notes above; the `StockSimBot` task was removed on the original PC.
+- `.github/workflows/stock-bot.yml` (repo root): crons `45 23 * * 0-4` (KR, 08:45 KST) and `15 13` / `15 14 * * 1-5` (US, DST and standard). The wrong US one exits right away (more than `PRE_WAIT_MIN` = 40 min before the open). `workflow_dispatch` takes `market` (KR/US). Concurrency per market, `contents: write`, timeout 200 min.
+  - GitHub cron minimum is 5 minutes and runs can start late, so each run is **one job per session** that loops: `python bot.py --loop --market KR --push` waits for the open, then calls `check_once()` every minute until open + 2h, and exits early on a holiday (no fresh data 45 min after the open).
+  - `git_push()` commits only `bot-data/`, right after a trade or every 10 minutes, with `pull --rebase` retries. Scheduled workflows get disabled after 60 days without repo activity; the bot's own commits keep it active.
+- Records live in `stock-sim/bot-data/bot_portfolio{_kr}.json` and `bot_log{_kr}.txt` (committed, public). `save_state` also writes `rules`, `start_cash`, `take_profit`, `stop_loss`, `market` for the web page. Times are KST; history rows carry `거래일` (exchange date) for the no-re-buy rule.
+- `stock-bot/index.html` (repo root, Pages): KR/US tabs, status (green dot when checked within 20 min), totals using `last_prices`, holdings with take-profit/stop-loss, history, rules. Reads `../stock-sim/bot-data/*.json`, falling back to raw.githubusercontent. Refreshes every 60 s. Korean colors: red up, blue down.
+- `bot_tab.py` reads the same files from raw.githubusercontent (60 s cache), falling back to the local files. The on/off toggle and reset button were removed: stop with `gh workflow disable stock-bot.yml`, reset by rewriting `bot-data/` and pushing.
+- `markets.py` imports altair/streamlit lazily so the runner only needs `yfinance pandas`.
+
 ## Ideas not done yet (only if the owner asks)
 - A chart of total assets over time, built from history or daily snapshots.
 - Fractional shares, or limit orders.

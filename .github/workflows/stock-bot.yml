@@ -1,0 +1,47 @@
+# 주식 모의투자 자동매매 봇 (stock-sim/bot.py)
+# 장 시작 조금 전에 한 번 시작해서, 장 시작 후 2시간 동안 1분마다 확인하고 기록을 저장한다.
+# GitHub 예약은 몇 분 늦게 시작될 수 있어서 15분 일찍 예약하고, 봇이 장 시작까지 기다린다.
+name: 주식 자동매매 봇
+
+on:
+  schedule:
+    - cron: '45 23 * * 0-4'   # 국장: 한국 시간 평일 08:45 (09:00 개장)
+    - cron: '15 13 * * 1-5'   # 미장 서머타임 기간: 뉴욕 09:15 (09:30 개장)
+    - cron: '15 14 * * 1-5'   # 미장 평소: 뉴욕 09:15 (09:30 개장) — 맞지 않는 쪽은 봇이 바로 종료
+  workflow_dispatch:
+    inputs:
+      market:
+        description: '시장 (KR = 국장, US = 미장)'
+        required: true
+        default: KR
+        type: choice
+        options: [KR, US]
+
+permissions:
+  contents: write   # 봇 기록(stock-sim/bot-data)을 저장하기 위해
+
+jobs:
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    env:
+      MARKET: ${{ inputs.market || (github.event.schedule == '45 23 * * 0-4' && 'KR' || 'US') }}
+    concurrency:
+      group: stock-bot-${{ inputs.market || (github.event.schedule == '45 23 * * 0-4' && 'KR' || 'US') }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 필요한 프로그램 설치
+        run: pip install --quiet yfinance pandas
+      - name: git 설정
+        run: |
+          git config user.name "stock-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: 봇 실행 (장 시작 후 2시간, 1분마다)
+        working-directory: stock-sim
+        env:
+          PYTHONUNBUFFERED: '1'
+        run: python bot.py --loop --market "$MARKET" --push

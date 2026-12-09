@@ -1,4 +1,11 @@
-"""🤖 자동매매 탭 — 봇 계좌 현황, 매매 기록, 규칙의 과거 성적 (시장별)."""
+"""🤖 자동매매 탭 — 봇 계좌 현황, 매매 기록, 규칙의 과거 성적 (시장별).
+
+봇은 GitHub Actions에서 돌고 기록을 GitHub(stock-sim/bot-data/)에 저장한다.
+이 탭은 GitHub의 최신 기록을 읽어서 보여준다 (못 읽으면 내 PC의 파일).
+"""
+import json
+import urllib.request
+
 import altair as alt
 import pandas as pd
 import streamlit as st
@@ -6,7 +13,24 @@ import streamlit as st
 import bot
 from markets import axis, col, money, short
 
-TASK_NAME = "StockSimBot"
+RAW = "https://raw.githubusercontent.com/leeks8125/claude-work/main/stock-sim/bot-data/"
+WEB_PAGE = "https://leeks8125.github.io/claude-work/stock-bot/"
+ACTIONS = "https://github.com/leeks8125/claude-work/actions/workflows/stock-bot.yml"
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def fetch(name):
+    """GitHub에 저장된 봇 기록 (1분 캐시). 실패하면 None."""
+    try:
+        with urllib.request.urlopen(RAW + name, timeout=5) as r:
+            return r.read().decode("utf-8")
+    except Exception:
+        return None
+
+
+def load_remote_state(mk):
+    text = fetch(bot.state_file(mk).name)
+    return (json.loads(text), True) if text else (bot.load_state(mk), False)
 
 
 @st.cache_data(ttl=86400, show_spinner=False)
@@ -39,27 +63,23 @@ def render(m, quote):
     st.subheader(f"🤖 자동매매 ({m['label']})")
     st.caption("정해진 규칙대로 봇이 **자동매매 전용 가상 계좌**에서 알아서 사고팔아요. 직접 거래하는 계좌와는 따로예요.")
 
-    s = bot.load_state(mk)
+    s, remote = load_remote_state(mk)
     with st.container(border=True):
         st.markdown("**📏 규칙**")
         for line in bot.rules_text(mk):
             st.markdown(f"- {line}")
 
-    c1, c2 = st.columns([1, 2])
-    on = c1.toggle("자동매매 켜기", value=s.get("enabled", True), key=f"bot_enabled_{mk}")
-    if on != s.get("enabled", True):
-        s["enabled"] = on
-        bot.save_state(mk, s)
-        st.rerun()
-    c2.caption(f"마지막 확인: {s.get('last_check') or '아직 없음'} · {s.get('last_note') or ''}")
-    st.caption(f"⏰ 윈도우 작업 스케줄러가 **장 시작 후 2시간 동안 1분마다** 봇을 실행해요(작업 이름 `{TASK_NAME}`, "
-               f"미장·국장 함께). 이 시간({m['bot_window_text'].split(': ')[-1]})에 **PC가 켜져 있어야** 해요. "
-               f"시세가 {m['delay']}이라 1분마다 봐도 실제보다 조금 늦은 가격이에요.")
+    st.caption(f"마지막 확인: {s.get('last_check') or '아직 없음'} · {s.get('last_note') or ''}"
+               + ("" if remote else " (GitHub 기록을 못 읽어서 이 PC의 파일을 보여줘요)"))
+    st.caption(f"⏰ 봇은 **GitHub 서버**에서 장 시작 후 2시간 동안 1분마다 돌아요 "
+               f"({m['bot_window_text'].split(': ')[-1]}). **PC를 꺼도 돼요.** 기록은 약 10분마다(매매하면 바로) 저장돼요. "
+               f"GitHub 예약이라 시작이 몇 분 늦을 수 있고, 시세가 {m['delay']}이에요. "
+               f"[📱 휴대폰으로 보기]({WEB_PAGE}) · [⚙️ 실행 기록]({ACTIONS})")
 
     rows, stock_value = [], 0.0
     for sym, h in s["holdings"].items():
         q = quote(sym)
-        cur = q["price"] if q else h["entry"]
+        cur = q["price"] if q else s.get("last_prices", {}).get(sym, h["entry"])
         value = cur * h["qty"]
         stock_value += value
         rows.append({"종목": short(m, sym), "수량": h["qty"], "산 가격": h["entry"], "현재가": cur,
@@ -108,15 +128,10 @@ def render(m, quote):
         st.info("이 규칙은 떨어질 때만 사서 대부분 현금으로 쉬기 때문에, 크게 떨어지는 일은 적지만 "
                 "꾸준히 오르는 시장에서는 그냥 들고 있기보다 수익이 훨씬 작았어요. 과거 결과가 앞으로를 보장하지 않아요.")
 
-    with st.expander("🛠️ 기록 보기 / 초기화"):
-        lf = bot.log_file(mk)
-        if lf.exists():
-            lines = lf.read_text(encoding="utf-8").splitlines()[-30:]
-            st.code("\n".join(lines) or "(비어 있음)", language=None)
-        if st.checkbox("봇 계좌를 처음부터 다시 시작할게요", key=f"bot_reset_ck_{mk}") and \
-                st.button("봇 계좌 초기화", key=f"bot_reset_{mk}"):
-            fresh = bot.new_state(mk)
-            fresh["enabled"] = s.get("enabled", True)
-            bot.save_state(mk, fresh)
-            bot.log(mk, "봇 계좌 초기화")
-            st.rerun()
+    with st.expander("🛠️ 봇 로그 / 규칙 바꾸기·멈추기"):
+        text = fetch(bot.log_file(mk).name) if remote else None
+        if text is None and bot.log_file(mk).exists():
+            text = bot.log_file(mk).read_text(encoding="utf-8")
+        st.code("\n".join((text or "").splitlines()[-30:]) or "(아직 기록 없음)", language=None)
+        st.markdown("규칙을 바꾸거나 봇을 멈추거나 계좌를 초기화하려면 Claude에게 말하면 돼요. "
+                    "예: **\"자동매매 기준 바꿔줘\"**, **\"자동매매 멈춰줘\"**, **\"봇 계좌 초기화해줘\"**")

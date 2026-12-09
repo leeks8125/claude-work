@@ -1,13 +1,18 @@
 """자동매매 봇 — 정해진 규칙대로 가상 계좌에서 알아서 사고판다 (미장·국장 각각 전용 계좌).
 
+GitHub Actions(.github/workflows/stock-bot.yml)가 장 시작 무렵 한 번 실행하면,
+장 시작 후 2시간 동안 1분마다 확인하고 기록(stock-sim/bot-data/)을 GitHub에 저장한다.
+
 실행:
-  python bot.py --once                 두 시장 모두, 장 시작 후 2시간 안이면 한 번 확인 (작업 스케줄러가 그 시간에 1분마다 실행)
-  python bot.py --once --market KR     한 시장만
-  python bot.py --backtest --market KR 규칙을 과거 5년 데이터로 시험
+  python bot.py --loop --market KR --push   장 시작 후 2시간 동안 1분마다 확인 + GitHub 저장 (서버용)
+  python bot.py --once --market KR          지금 한 번만 확인 (운영 시간 밖이면 확인만)
+  python bot.py --backtest --market KR      규칙을 과거 5년 데이터로 시험
 """
 import json
+import subprocess
 import sys
-from datetime import datetime
+import time
+from pathlib import Path
 
 import pandas as pd
 import yfinance as yf
@@ -29,14 +34,31 @@ RULES = {
     "KR": {**_COMMON, "tickers": ["005930.KS", "000660.KS", "005380.KS", "035420.KS", "105560.KS"],
            "start_cash": 10_000_000.0, "per_trade": 1_800_000.0},
 }
+WINDOW_HOURS = 2          # 장 시작 후 몇 시간 동안만 매매할지
+PRE_WAIT_MIN = 40         # 장 시작 전 이 시간 안에 실행되면 장 시작까지 기다림
+BOT_DATA = Path(__file__).parent / "bot-data"   # GitHub에 저장되는 봇 기록 (웹페이지도 이걸 읽음)
+KST = "Asia/Seoul"
 
 
 def state_file(mk):
-    return data_file(MARKETS[mk], "bot_portfolio")
+    return BOT_DATA / f"bot_portfolio{MARKETS[mk]['suffix']}.json"
 
 
 def log_file(mk):
-    return data_file(MARKETS[mk], "bot_log", "txt")
+    return BOT_DATA / f"bot_log{MARKETS[mk]['suffix']}.txt"
+
+
+def kst_now():
+    return pd.Timestamp.now(tz=KST)
+
+
+def kst_str():
+    return kst_now().strftime("%Y-%m-%d %H:%M")
+
+
+def market_day(mk):
+    """거래소 기준 오늘 날짜 (미장은 한국 시간 자정을 넘겨도 같은 거래일)."""
+    return pd.Timestamp.now(tz=MARKETS[mk]["tz"]).strftime("%Y-%m-%d")
 
 
 def rules_text(mk):
@@ -47,23 +69,27 @@ def rules_text(mk):
         f"살 때: 가격이 {r['ma']}일 평균보다 위(오르는 흐름) + 최근 {r['rsi_n']}일 RSI {r['rsi_buy']} 미만(잠깐 떨어짐)",
         f"팔 때: +{r['take_profit']*100:.0f}% 익절 / -{r['stop_loss']*100:.0f}% 손절 / "
         f"{r['ma']}일 평균보다 {r['trend_exit']*100:.0f}% 넘게 아래로 내려가면 정리",
-        f"확인: {m['bot_window_text']} 동안 **1분마다** (이 시간 밖에서는 사지도 팔지도 않음) · "
+        f"확인: {m['bot_window_text']} 동안 1분마다 (이 시간 밖에서는 사지도 팔지도 않음) · "
         f"판 종목은 그날 다시 사지 않음 · {m['fee_text']}",
     ]
 
 
-WINDOW_HOURS = 2   # 장 시작 후 몇 시간 동안만 매매할지
+def window(mk, now=None):
+    """오늘(거래소 현지) 운영 시작·끝 시각."""
+    m = MARKETS[mk]
+    now = (now or pd.Timestamp.now(tz=m["tz"])).tz_convert(m["tz"])
+    start = now.normalize() + pd.Timedelta(hours=m["open"][0], minutes=m["open"][1])
+    return start, start + pd.Timedelta(hours=WINDOW_HOURS)
 
 
 def in_window(mk, now=None):
     """거래소 현지 시각 기준, 평일 장 시작 후 WINDOW_HOURS 시간 안인지."""
     m = MARKETS[mk]
-    now = now or pd.Timestamp.now(tz=m["tz"])
-    now = now.tz_convert(m["tz"])
+    now = (now or pd.Timestamp.now(tz=m["tz"])).tz_convert(m["tz"])
     if now.weekday() >= 5:
         return False
-    start = now.normalize() + pd.Timedelta(hours=m["open"][0], minutes=m["open"][1])
-    return start <= now < start + pd.Timedelta(hours=WINDOW_HOURS)
+    start, end = window(mk, now)
+    return start <= now < end
 
 
 # ---------- 지표와 판단 (실전과 백테스트가 같은 함수를 씀) ----------
@@ -96,7 +122,8 @@ def should_buy(price, ma, rsi_v, r):
 # ---------- 저장 ----------
 def new_state(mk):
     return {"cash": RULES[mk]["start_cash"], "holdings": {}, "history": [], "enabled": True,
-            "created": datetime.now().strftime("%Y-%m-%d %H:%M"), "last_check": None, "last_note": None}
+            "created": kst_str(), "last_check": None, "last_note": None, "last_prices": {},
+            "start_cash": RULES[mk]["start_cash"], "rules": rules_text(mk)}
 
 
 def load_state(mk):
@@ -107,6 +134,10 @@ def load_state(mk):
 
 
 def save_state(mk, s):
+    s["rules"] = rules_text(mk)          # 웹페이지가 규칙·익절가·손절가를 보여줄 수 있도록 함께 저장
+    s["start_cash"] = RULES[mk]["start_cash"]
+    s["take_profit"], s["stop_loss"] = RULES[mk]["take_profit"], RULES[mk]["stop_loss"]
+    s["market"] = mk
     f = state_file(mk)
     f.parent.mkdir(exist_ok=True)
     f.write_text(json.dumps(s, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -116,45 +147,14 @@ def log(mk, msg):
     f = log_file(mk)
     f.parent.mkdir(exist_ok=True)
     with f.open("a", encoding="utf-8") as fh:
-        fh.write(f"{datetime.now():%Y-%m-%d %H:%M:%S} {msg}\n")
+        fh.write(f"{kst_now():%Y-%m-%d %H:%M:%S} {msg}\n")
 
 
-# ---------- 실전 (가상 계좌) ----------
-def market_open(mk):
-    """대표 종목 5분봉의 마지막 시각이 충분히 최근이면 장이 열려 있다고 봄 (주말·휴일 자동 처리)."""
-    m = MARKETS[mk]
-    h = yf.Ticker(m["probe"]).history(period="1d", interval="5m")
-    if h.empty:
-        return False
-    last = h.index[-1]
-    now = pd.Timestamp.now(tz=last.tz)
-    return (now - last) < pd.Timedelta(minutes=m["probe_lag_min"])
-
-
-def trade(mk, s, kind, sym, qty, price, reason):
-    m = MARKETS[mk]
-    gross = qty * price
-    now = datetime.now().strftime("%Y-%m-%d %H:%M")
-    if kind == "매수":
-        fee = gross * m["fee_buy"]
-        s["cash"] -= gross + fee
-        s["holdings"][sym] = {"qty": qty, "cost": gross + fee, "entry": price, "bought": now}
-        amount, profit = gross + fee, None
-    else:
-        fee = gross * m["fee_sell"]
-        h = s["holdings"].pop(sym)
-        s["cash"] += gross - fee
-        amount, profit = gross - fee, gross - fee - h["cost"]
-    s["history"].append({"시간": now, "구분": kind, "종목": short(m, sym), "코드": sym, "수량": qty, "단가": price,
-                         "금액": amount, "실현손익": profit, "이유": reason})
-    log(mk, f"{kind} {short(m, sym)} {qty}주 @ {money(m, price)} — {reason}"
-        + (f" (손익 {money(m, profit)})" if profit is not None else ""))
-
-
+# ---------- 시세 ----------
 def daily_closes(mk, tickers):
     """지난 6개월 일봉 종가 — 하루 한 번만 받아서 파일에 저장해 두고 재사용 (1분마다 받지 않도록)."""
     cache = data_file(MARKETS[mk], "daily_cache", "pkl")
-    today = pd.Timestamp.now(tz=MARKETS[mk]["tz"]).strftime("%Y-%m-%d")
+    today = market_day(mk)
     if cache.exists():
         saved = pd.read_pickle(cache)
         if saved.get("date") == today and list(saved["close"].columns) == sorted(tickers):
@@ -179,10 +179,31 @@ def live_prices(mk, tickers):
     return prices, fresh
 
 
+# ---------- 실전 (가상 계좌) ----------
+def trade(mk, s, kind, sym, qty, price, reason):
+    m = MARKETS[mk]
+    gross = qty * price
+    now = kst_str()
+    if kind == "매수":
+        fee = gross * m["fee_buy"]
+        s["cash"] -= gross + fee
+        s["holdings"][sym] = {"qty": qty, "cost": gross + fee, "entry": price, "bought": now}
+        amount, profit = gross + fee, None
+    else:
+        fee = gross * m["fee_sell"]
+        h = s["holdings"].pop(sym)
+        s["cash"] += gross - fee
+        amount, profit = gross - fee, gross - fee - h["cost"]
+    s["history"].append({"시간": now, "거래일": market_day(mk), "구분": kind, "종목": short(m, sym), "코드": sym,
+                         "수량": qty, "단가": price, "금액": amount, "실현손익": profit, "이유": reason})
+    log(mk, f"{kind} {short(m, sym)} {qty}주 @ {money(m, price)} — {reason}"
+        + (f" (손익 {money(m, profit)})" if profit is not None else ""))
+
+
 def check_once(mk, force=False):
     m, r = MARKETS[mk], RULES[mk]
     s = load_state(mk)
-    s["last_check"] = datetime.now().strftime("%Y-%m-%d %H:%M")
+    s["last_check"] = kst_str()
     if not s.get("enabled", True):
         s["last_note"] = "자동매매 꺼짐"
         save_state(mk, s)
@@ -199,8 +220,9 @@ def check_once(mk, force=False):
         return s["last_note"]
     daily = daily_closes(mk, r["tickers"])
 
-    today = datetime.now().strftime("%Y-%m-%d")
-    sold_today = {x.get("코드", x["종목"]) for x in s["history"] if x["구분"] == "매도" and x["시간"].startswith(today)}
+    today = market_day(mk)
+    sold_today = {x.get("코드", x["종목"]) for x in s["history"]
+                  if x["구분"] == "매도" and x.get("거래일", x["시간"][:10]) == today}
     notes = []
     for sym in r["tickers"]:
         hist = daily[sym].dropna() if sym in daily else pd.Series(dtype=float)
@@ -208,6 +230,7 @@ def check_once(mk, force=False):
             notes.append(f"{short(m, sym)} 데이터 없음")
             continue
         price = prices[sym]
+        s.setdefault("last_prices", {})[sym] = price
         close = hist.copy()
         today_d = pd.Timestamp.now(tz=m["tz"]).normalize().tz_localize(None)
         if close.index[-1] >= today_d:
@@ -230,6 +253,58 @@ def check_once(mk, force=False):
     s["last_note"] = " · ".join(notes)
     save_state(mk, s)
     return s["last_note"]
+
+
+# ---------- 서버용: 2시간 동안 1분마다 + GitHub 저장 ----------
+def git_push(msg):
+    """봇 기록만 커밋하고 push (다른 사람이 그사이 push했으면 받아서 다시 시도)."""
+    subprocess.run(["git", "add", str(BOT_DATA)], check=True)
+    if subprocess.run(["git", "diff", "--cached", "--quiet"]).returncode == 0:
+        return
+    subprocess.run(["git", "commit", "-q", "-m", msg], check=True)
+    for _ in range(3):
+        subprocess.run(["git", "pull", "-q", "--rebase"], check=False)
+        if subprocess.run(["git", "push", "-q"]).returncode == 0:
+            return
+        time.sleep(5)
+    print("push 실패")
+
+
+def run_loop(mk, push=False):
+    m = MARKETS[mk]
+    now = pd.Timestamp.now(tz=m["tz"])
+    start, end = window(mk, now)
+    if now.weekday() >= 5:
+        print(mk, "주말 — 종료"); return
+    if now < start:
+        wait = (start - now).total_seconds()
+        if wait > PRE_WAIT_MIN * 60:
+            print(mk, f"장 시작까지 {wait / 60:.0f}분 — 이번 실행은 건너뜀"); return
+        print(mk, f"장 시작까지 {wait / 60:.0f}분 기다림"); time.sleep(wait)
+    if pd.Timestamp.now(tz=m["tz"]) >= end:
+        print(mk, "오늘 운영 시간이 이미 끝남 — 종료"); return
+
+    n_hist, last_push = len(load_state(mk)["history"]), 0.0
+    while pd.Timestamp.now(tz=m["tz"]) < end:
+        try:
+            note = check_once(mk)
+        except Exception as e:  # 한 번 실패해도 다음 분에 다시 시도
+            note = f"오류: {e!r}"
+            log(mk, note)
+        print(kst_str(), mk, note[:150])
+        s = load_state(mk)
+        traded = len(s["history"]) != n_hist
+        if push and (traded or time.time() - last_push > 600):   # 매매가 있거나 10분마다 저장
+            git_push(f"자동매매 {mk}: " + (s["history"][-1]["구분"] + " " + s["history"][-1]["종목"] if traded else "확인 기록"))
+            n_hist, last_push = len(s["history"]), time.time()
+        if note.startswith("휴장") and pd.Timestamp.now(tz=m["tz"]) > start + pd.Timedelta(minutes=45):
+            print(mk, "휴장으로 판단 — 종료"); break
+        time.sleep(60 - time.time() % 60 + 1)    # 다음 1분 정각까지
+    s = load_state(mk)
+    s["last_note"] = f"오늘 운영 끝 ({kst_str()}) · " + (s.get("last_note") or "")
+    save_state(mk, s)
+    if push:
+        git_push(f"자동매매 {mk}: 오늘 운영 끝")
 
 
 # ---------- 백테스트 (일봉 종가 기준) ----------
@@ -288,9 +363,12 @@ if __name__ == "__main__":
             print("  똑같이 사서 들고 있기:", {k: round(float(v), 1) for k, v in summary(bh, start).items()})
             if len(tr):
                 print(f"  매매 {len(tr)}번, 승률 {(tr['수익률(%)'] > 0).mean() * 100:.0f}%", tr["이유"].value_counts().to_dict())
+    elif "--loop" in args:
+        for mk in markets:
+            run_loop(mk, push="--push" in args)
     else:
         for mk in markets:
             try:
                 print(mk, check_once(mk, force="--force" in args))
-            except Exception as e:  # 한 시장이 실패해도 다른 시장은 계속, 기록은 남김
+            except Exception as e:
                 log(mk, f"오류: {e!r}")

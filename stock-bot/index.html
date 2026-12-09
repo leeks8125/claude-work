@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>자동매매 봇 현황</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f7f9; --surface: #ffffff; --text: #191919; --muted: #666666;
+    --border: #e4e6ea; --accent: #257de0; --up: #dc2626; --down: #2563eb; --chip: #eef1f5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #121212; --surface: #191919; --text: #efefef; --muted: #9c9c9c;
+      --border: #2e2e2e; --accent: #338ced; --up: #f87171; --down: #60a5fa; --chip: #262626;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; line-height: 1.55;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 28px 14px 64px; }
+  h1 { font-size: 24px; margin: 0 0 2px; }
+  .lead { color: var(--muted); margin: 0 0 16px; font-size: 14px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .tabs button {
+    flex: 1; padding: 10px; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text); font: inherit; font-weight: 700; cursor: pointer;
+  }
+  .tabs button[aria-selected="true"] { border-color: var(--accent); color: var(--accent); }
+  .box { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+  .box h2 { font-size: 16px; margin: 0 0 10px; }
+  .status { display: flex; align-items: center; gap: 8px; font-size: 14px; flex-wrap: wrap; }
+  .status b { white-space: nowrap; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--muted); }
+  .dot.on { background: #16a34a; }
+  .note { color: var(--muted); font-size: 13px; margin-top: 6px; word-break: keep-all; }
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  @media (min-width: 560px) { .stats { grid-template-columns: repeat(4, 1fr); } }
+  .stat { background: var(--chip); border-radius: 12px; padding: 10px 12px; }
+  .stat .k { color: var(--muted); font-size: 12px; }
+  .stat .v { font-weight: 800; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .stat .d { font-size: 13px; font-variant-numeric: tabular-nums; }
+  .up { color: var(--up); } .down { color: var(--down); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 7px 6px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; }
+  th:first-child, td:first-child { text-align: left; }
+  .scroll { overflow-x: auto; }
+  .empty { color: var(--muted); font-size: 14px; }
+  ul.rules { margin: 0; padding-left: 18px; font-size: 13px; }
+  ul.rules li { margin-bottom: 4px; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .tag.buy { background: color-mix(in srgb, var(--up) 15%, transparent); color: var(--up); }
+  .tag.sell { background: color-mix(in srgb, var(--down) 15%, transparent); color: var(--down); }
+  .why { color: var(--muted); font-size: 12px; white-space: normal; min-width: 140px; text-align: left; }
+  footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 20px; }
+  footer a { color: inherit; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🤖 자동매매 봇 현황</h1>
+  <p class="lead">정해진 규칙대로 봇이 가상 계좌로 사고파는 모의투자예요 (실제 돈 아님). 1분마다 새로고침돼요.</p>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-mk="KR" aria-selected="true">🏯 국장</button>
+    <button role="tab" data-mk="US" aria-selected="false">🗽 미장</button>
+  </div>
+  <div id="view"><div class="box empty">불러오는 중...</div></div>
+  <footer>
+    봇은 GitHub 서버에서 장 시작 후 2시간 동안 1분마다 돌아요 · 기록은 약 10분마다 저장 ·
+    <a href="https://github.com/leeks8125/claude-work/actions/workflows/stock-bot.yml" target="_blank" rel="noopener">실행 기록</a> ·
+    <a href="../">처음으로</a>
+  </footer>
+</div>
+<script>
+const FILES = { KR: "bot_portfolio_kr.json", US: "bot_portfolio.json" };
+const CUR = {
+  KR: { sym: "₩", dec: 0, names: {} },
+  US: { sym: "$", dec: 2, names: {} },
+};
+let market = new URLSearchParams(location.search).get("m") === "US" ? "US" : "KR";
+
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function money(mk, v, dec) {
+  const c = CUR[mk], d = dec ?? c.dec, neg = v < 0;
+  return (neg ? "-" : "") + c.sym + Math.abs(v).toLocaleString("ko-KR", { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+const pct = v => (v >= 0 ? "+" : "") + v.toFixed(2) + "%";
+const cls = v => v > 0 ? "up" : v < 0 ? "down" : "";
+
+async function load(mk) {
+  // GitHub Pages(이 사이트)에 올라간 파일을 먼저, 안 되면 GitHub 원본을 읽음
+  const urls = ["../stock-sim/bot-data/" + FILES[mk],
+                "https://raw.githubusercontent.com/leeks8125/claude-work/main/stock-sim/bot-data/" + FILES[mk]];
+  for (const u of urls) {
+    try {
+      const r = await fetch(u + "?t=" + Date.now(), { cache: "no-store" });
+      if (r.ok) return await r.json();
+    } catch (e) {}
+  }
+  return null;
+}
+
+function nameOf(h) { return h["종목"]; }
+
+function render(mk, s) {
+  const view = document.getElementById("view");
+  if (!s) { view.innerHTML = '<div class="box empty">아직 기록이 없거나 불러오지 못했어요.</div>'; return; }
+  const start = s.start_cash, lp = s.last_prices || {};
+  const shortName = sym => {
+    const h = (s.history || []).find(x => x["코드"] === sym);
+    return h ? h["종목"] : sym.replace(/\.(KS|KQ)$/, "");
+  };
+  let stock = 0;
+  const rows = Object.entries(s.holdings || {}).map(([sym, h]) => {
+    const cur = lp[sym] ?? h.entry, value = cur * h.qty;
+    stock += value;
+    const pl = value - h.cost, r = (value / h.cost - 1) * 100;
+    return `<tr><td>${esc(shortName(sym))}</td><td>${h.qty}</td><td>${money(mk, h.entry)}</td><td>${money(mk, cur)}</td>
+      <td class="${cls(pl)}">${money(mk, pl)}<br><small>${pct(r)}</small></td>
+      <td>${money(mk, h.entry * (1 + (s.take_profit ?? .08)))}<br><small>${money(mk, h.entry * (1 - (s.stop_loss ?? .04)))}</small></td></tr>`;
+  });
+  const total = s.cash + stock, ret = (total / start - 1) * 100;
+  const sells = (s.history || []).filter(x => x["구분"] === "매도");
+  const wins = sells.filter(x => (x["실현손익"] || 0) > 0).length;
+  const realized = sells.reduce((a, x) => a + (x["실현손익"] || 0), 0);
+
+  const note = s.last_note || "";
+  const active = s.last_check && (Date.now() - new Date(s.last_check.replace(" ", "T") + ":00+09:00")) < 20 * 60 * 1000
+                 && !note.startsWith("오늘 운영 끝") && !note.startsWith("운영 시간 아님") && !note.startsWith("휴장");
+
+  const hist = (s.history || []).slice().reverse().map(x => `<tr>
+      <td>${esc(x["시간"])}</td>
+      <td><span class="tag ${x["구분"] === "매수" ? "buy" : "sell"}">${esc(x["구분"])}</span> ${esc(x["종목"])}</td>
+      <td>${x["수량"]}주</td><td>${money(mk, x["단가"])}</td>
+      <td class="${cls(x["실현손익"] || 0)}">${x["실현손익"] == null ? "-" : money(mk, x["실현손익"])}</td>
+      <td class="why">${esc(x["이유"])}</td></tr>`).join("");
+
+  view.innerHTML = `
+    <div class="box">
+      <div class="status"><span class="dot ${active ? "on" : ""}"></span>
+        <b>${active ? "지금 운영 중" : "쉬는 중"}</b> · 마지막 확인 ${esc(s.last_check || "아직 없음")} (한국 시간)</div>
+      <div class="note">${esc(note)}</div>
+    </div>
+    <div class="box">
+      <div class="stats">
+        <div class="stat"><div class="k">봇 총 자산</div><div class="v">${money(mk, total, 0)}</div>
+          <div class="d ${cls(ret)}">${pct(ret)} (시작 ${money(mk, start, 0)})</div></div>
+        <div class="stat"><div class="k">현금</div><div class="v">${money(mk, s.cash, 0)}</div></div>
+        <div class="stat"><div class="k">보유 종목</div><div class="v">${rows.length}개</div>
+          <div class="d">평가 ${money(mk, stock, 0)}</div></div>
+        <div class="stat"><div class="k">매도 / 승률</div><div class="v">${sells.length}번</div>
+          <div class="d ${cls(realized)}">${sells.length ? `승률 ${Math.round(wins / sells.length * 100)}% · ${money(mk, realized, 0)}` : "아직 없음"}</div></div>
+      </div>
+    </div>
+    <div class="box"><h2>💼 들고 있는 종목</h2>
+      ${rows.length ? `<div class="scroll"><table><tr><th>종목</th><th>수량</th><th>산 가격</th><th>현재가</th><th>평가손익</th><th>익절/손절가</th></tr>${rows.join("")}</table></div>`
+                    : '<div class="empty">지금은 들고 있는 종목이 없어요. 규칙에 맞는 순간이 오면 봇이 사요.</div>'}
+    </div>
+    <div class="box"><h2>🧾 매매 기록</h2>
+      ${hist ? `<div class="scroll"><table><tr><th>시간</th><th>종목</th><th>수량</th><th>단가</th><th>실현손익</th><th style="text-align:left">이유</th></tr>${hist}</table></div>`
+             : '<div class="empty">아직 매매 기록이 없어요.</div>'}
+    </div>
+    <div class="box"><h2>📏 규칙</h2><ul class="rules">${(s.rules || []).map(l => `<li>${esc(l)}</li>`).join("")}</ul></div>`;
+}
+
+async function refresh() { render(market, await load(market)); }
+document.querySelectorAll(".tabs button").forEach(b => {
+  b.setAttribute("aria-selected", b.dataset.mk === market);
+  b.onclick = () => {
+    market = b.dataset.mk;
+    document.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-selected", x === b));
+    history.replaceState(null, "", "?m=" + market);
+    refresh();
+  };
+});
+refresh();
+setInterval(refresh, 60 * 1000);
+</script>
+</body>
+</html>

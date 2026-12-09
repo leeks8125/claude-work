@@ -3,8 +3,6 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-import altair as alt
-import streamlit as st
 import yfinance as yf
 
 DATA = Path(__file__).parent / "data"
@@ -103,16 +101,19 @@ def short(m, sym):
 
 def axis(m, **kw):
     """가격 축 — 통화 기호를 앞에 붙임."""
+    import altair as alt  # 화면에서만 필요 (GitHub 서버의 봇은 안 씀)
     return alt.Axis(labelExpr=f"'{m['cur']}' + format(datum.value, ',.0f')", gridOpacity=0.25,
                     domain=False, ticks=False, **kw)
 
 
 def tip(m, field, title=None):
+    import altair as alt
     return alt.Tooltip(field, format=",.2f" if m["dec"] else ",.0f", title=title or field)
 
 
 def col(m, label=None):
     """표의 금액 칸 형식."""
+    import streamlit as st
     if m["key"] == "US":
         return st.column_config.NumberColumn(label, format="$%.2f")
     return st.column_config.NumberColumn((label + "(원)") if label else None, format="localized")
