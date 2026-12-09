@@ -53,7 +53,12 @@ Run the whole setup without asking for each step. Then report in Korean what was
 5. **Packages**:
    - `python -m pip install --user -r stock-sim/requirements.txt`
    - Dev tools: `python -m pip install --user playwright`. Playwright uses the installed Edge through `channel="msedge"`, so no browser download is needed.
-6. **Auto-trading bot**: register the 30-minute task with `powershell -ExecutionPolicy Bypass -File stock-sim/setup_bot_task.ps1`. Check it with `Get-ScheduledTask StockSimBot`. Tell the owner the PC must stay on overnight (US market hours are 23:30–06:00 KST).
+6. **Auto-trading bot**:
+   - Register the schedule with `powershell -ExecutionPolicy Bypass -File stock-sim/setup_bot_task.ps1`.
+   - The script adds weekday triggers repeating every minute: 09:00 for 2 hours (국장) and 22:30 for 3 hours (미장).
+   - `bot.py` itself only trades during the first 2 hours after each market opens.
+   - Check the task with `Get-ScheduledTask StockSimBot`.
+   - Tell the owner the PC must be on 09:00–11:00 and 23:30–01:30 KST on weekdays.
 7. **Verify**:
    - Run the AppTest check from `stock-sim/CLAUDE.md`: buy, sell, oversell, bad ticker. Back up and restore any `data/portfolio.json`.
    - Start the app in the background: `python -m streamlit run app.py --server.headless true --server.address localhost` from `stock-sim/`.
@@ -62,3 +67,11 @@ Run the whole setup without asking for each step. Then report in Korean what was
    - Trades (`data/portfolio.json`) are separate on each PC.
    - Next time they can double-click `stock-sim\run.bat` or say "모의투자 열어줘".
    - Next steps on the roadmap are in `stock-sim/CLAUDE.md`.
+
+## When the owner says "최신으로 받아서 적용해줘" (update a PC that already has stock-sim)
+1. In `C:\Users\Claude\Project\claude-work`, run `git pull`.
+2. Run `python -m pip install --user -r stock-sim/requirements.txt`.
+3. **Re-run `stock-sim/setup_bot_task.ps1`.** The bot schedule may have changed, and this PC's scheduled task only updates when the script runs again.
+4. Restart the app if it is running: stop the old Streamlit process first, then confirm http://localhost:8501 responds.
+5. Report what changed, using `git log --oneline` since the previous HEAD.
+   - If both PCs run the bot, each PC keeps its **own** virtual bot account, because `data/` is not synced.
