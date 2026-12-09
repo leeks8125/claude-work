@@ -143,7 +143,7 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
   - US: old +3.8% (MDD −44.2%) → new −2.6% (MDD −42.4%), win rate 38% → 57%.
   - Variant "after the half sale, stop at break-even": KR −6.1%, US +13.1%. Mixed, so not adopted.
   - Hold the same stocks: KR +401%, US +175%.
-- Same day, after seeing the numbers, the owner chose to **turn the half take-profit off again** (`half_profit: None`) and keep 20% sizing. The code path stays for later. This is the "old rule" row above (+37.6% KR / +3.8% US, at 18% sizing).
+- Same day, after seeing the numbers, the owner chose to **turn the half take-profit off again** (`half_profit: None`) and keep 20% sizing. The code path stays for later. At exactly 20% sizing the backtest gave KR −1.0% (MDD −39.8%) and US −13.8% (MDD −43.1%), versus +37.6% / +3.8% at 18%. Such a swing from a 2-point sizing change means the backtest is path-dependent noise (which candidates get cash first); differences between these rule variants are not meaningful. Told to the owner honestly.
 
 ## Ideas not done yet (only if the owner asks)
 - **Next step the owner chose: 한국투자증권 (KIS) 모의투자 API**, then a small real account later (the owner first wants to watch the current Yahoo version). They asked about 삼성증권: no personal Open API was found; 키움, 토스, KB, LS have REST APIs, but KIS is recommended (모의투자 server, most docs). Planned design (verify limits in the official docs when connecting):
