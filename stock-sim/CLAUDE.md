@@ -160,6 +160,7 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
 - KR still excludes ETFs.
 
 ## Ideas not done yet (only if the owner asks)
+- Top 1,000 universe (owner asked 2026-12-09, then chose to watch 100 for a few weeks first). If done: two-stage checks (holdings + near-buy candidates every minute, full rescan every 10 min), because 1,000 tickers take about 50 s per 1-minute download and risk Yahoo rate limits; KR would need `min_cap` near ₩1,000억 (only about 500 KR stocks are above ₩5천억). Backtest 100 vs. 1,000 first.
 - **Next step the owner chose: 한국투자증권 (KIS) 모의투자 API**, then a small real account later (the owner first wants to watch the current Yahoo version). They asked about 삼성증권: no personal Open API was found; 키움, 토스, KB, LS have REST APIs, but KIS is recommended (모의투자 server, most docs). Planned design (verify limits in the official docs when connecting):
   - KIS REST quotes are one call per ticker, about 2/s on 모의 and 20/s on 실전; the websocket holds about 40 real-time registrations.
   - So use the **websocket for held stocks** (instant take-profit/stop-loss) and **REST scans for the 100 candidates** (모의 about 1 min, 실전 10–20 s).
