@@ -52,8 +52,9 @@ def render(m, quote):
         bot.save_state(mk, s)
         st.rerun()
     c2.caption(f"마지막 확인: {s.get('last_check') or '아직 없음'} · {s.get('last_note') or ''}")
-    st.caption(f"⏰ 윈도우 작업 스케줄러가 30분마다 봇을 실행해요(작업 이름 `{TASK_NAME}`, 미장·국장 함께). "
-               f"장이 닫혀 있으면 확인만 하고 넘어가요. 장 시간({m['hours']})에 **PC가 켜져 있어야** 해요.")
+    st.caption(f"⏰ 윈도우 작업 스케줄러가 **장 시작 후 2시간 동안 1분마다** 봇을 실행해요(작업 이름 `{TASK_NAME}`, "
+               f"미장·국장 함께). 이 시간({m['bot_window_text'].split(': ')[-1]})에 **PC가 켜져 있어야** 해요. "
+               f"시세가 {m['delay']}이라 1분마다 봐도 실제보다 조금 늦은 가격이에요.")
 
     rows, stock_value = [], 0.0
     for sym, h in s["holdings"].items():

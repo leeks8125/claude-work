@@ -92,6 +92,24 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
   - KR 5-year backtest: +13.5% (MDD −4.9%) vs. equal-weight buy-and-hold +287% (MDD −55.8%).
 - Data note: Samsung and SK hynix both fell about 30% on 2026-07-31 in Yahoo data. No split is recorded, so this is treated as real.
 
+## Bot schedule change (2026-12-09)
+- The owner asked for "실행은 각 장이 시작된 시간으로부터 2시간, 조회는 1분단위". This supersedes the earlier "every 30 min" notes.
+- `bot.in_window(mk)` allows trading only on weekdays, from the open until open + `WINDOW_HOURS` (2), in exchange-local time (`markets.tz` / `markets.open`).
+  - US: 09:30–11:30 ET, which is 23:30–01:30 KST, or 22:30–00:30 KST during DST.
+  - KR: 09:00–11:00 KST.
+  - Outside the window the bot neither buys nor sells; held positions wait until the next window.
+- `check_once()` per call:
+  1. `live_prices()`: one `yf.download` of 1-minute bars for all 5 tickers. It gives the current price and a freshness check, using `probe_lag_min` to catch holidays.
+  2. `daily_closes()`: 6 months of daily closes, cached once per day in `data/daily_cache{_kr}.pkl`.
+  3. Today's bar is replaced by the live price, or appended if the daily data doesn't have today yet.
+  - About 7 seconds per run for both markets.
+- `setup_bot_task.ps1` registers 2 weekly (Mon–Fri) triggers, both repeating every 1 minute:
+  - 09:00 for 2 hours (KR)
+  - 22:30 for 3 hours (US, covering both the DST and standard open)
+  - Exec limit 2 minutes, IgnoreNew.
+  - Unit test: the window logic was checked with 12 cases covering boundaries, weekends, and DST.
+- The backtest still uses daily closes, so it approximates the intraday live rule.
+
 ## Ideas not done yet (only if the owner asks)
 - A chart of total assets over time, built from history or daily snapshots.
 - Fractional shares, or limit orders.

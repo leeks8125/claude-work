@@ -1,7 +1,7 @@
 """자동매매 봇 — 정해진 규칙대로 가상 계좌에서 알아서 사고판다 (미장·국장 각각 전용 계좌).
 
 실행:
-  python bot.py --once                 두 시장 모두, 장이 열려 있으면 한 번 확인 (작업 스케줄러가 30분마다 실행)
+  python bot.py --once                 두 시장 모두, 장 시작 후 2시간 안이면 한 번 확인 (작업 스케줄러가 그 시간에 1분마다 실행)
   python bot.py --once --market KR     한 시장만
   python bot.py --backtest --market KR 규칙을 과거 5년 데이터로 시험
 """
@@ -47,8 +47,23 @@ def rules_text(mk):
         f"살 때: 가격이 {r['ma']}일 평균보다 위(오르는 흐름) + 최근 {r['rsi_n']}일 RSI {r['rsi_buy']} 미만(잠깐 떨어짐)",
         f"팔 때: +{r['take_profit']*100:.0f}% 익절 / -{r['stop_loss']*100:.0f}% 손절 / "
         f"{r['ma']}일 평균보다 {r['trend_exit']*100:.0f}% 넘게 아래로 내려가면 정리",
-        f"확인: 장이 열려 있는 동안({m['hours']}) 30분마다 · 판 종목은 그날 다시 사지 않음 · {m['fee_text']}",
+        f"확인: {m['bot_window_text']} 동안 **1분마다** (이 시간 밖에서는 사지도 팔지도 않음) · "
+        f"판 종목은 그날 다시 사지 않음 · {m['fee_text']}",
     ]
+
+
+WINDOW_HOURS = 2   # 장 시작 후 몇 시간 동안만 매매할지
+
+
+def in_window(mk, now=None):
+    """거래소 현지 시각 기준, 평일 장 시작 후 WINDOW_HOURS 시간 안인지."""
+    m = MARKETS[mk]
+    now = now or pd.Timestamp.now(tz=m["tz"])
+    now = now.tz_convert(m["tz"])
+    if now.weekday() >= 5:
+        return False
+    start = now.normalize() + pd.Timedelta(hours=m["open"][0], minutes=m["open"][1])
+    return start <= now < start + pd.Timedelta(hours=WINDOW_HOURS)
 
 
 # ---------- 지표와 판단 (실전과 백테스트가 같은 함수를 씀) ----------
@@ -136,6 +151,34 @@ def trade(mk, s, kind, sym, qty, price, reason):
         + (f" (손익 {money(m, profit)})" if profit is not None else ""))
 
 
+def daily_closes(mk, tickers):
+    """지난 6개월 일봉 종가 — 하루 한 번만 받아서 파일에 저장해 두고 재사용 (1분마다 받지 않도록)."""
+    cache = data_file(MARKETS[mk], "daily_cache", "pkl")
+    today = pd.Timestamp.now(tz=MARKETS[mk]["tz"]).strftime("%Y-%m-%d")
+    if cache.exists():
+        saved = pd.read_pickle(cache)
+        if saved.get("date") == today and list(saved["close"].columns) == sorted(tickers):
+            return saved["close"]
+    close = yf.download(tickers, period="6mo", interval="1d", progress=False, auto_adjust=True)["Close"]
+    close = close[sorted(tickers)]
+    close.index = close.index.tz_localize(None) if close.index.tz is not None else close.index
+    cache.parent.mkdir(exist_ok=True)
+    pd.to_pickle({"date": today, "close": close}, cache)
+    return close
+
+
+def live_prices(mk, tickers):
+    """1분봉으로 지금 가격과 '장이 실제로 열려 있는지(데이터가 최근인지)'를 한 번에 확인."""
+    m = MARKETS[mk]
+    i = yf.download(tickers, period="1d", interval="1m", progress=False, auto_adjust=True)["Close"]
+    if i.empty:
+        return {}, False
+    last = i.index[-1]
+    fresh = (pd.Timestamp.now(tz=last.tz) - last) < pd.Timedelta(minutes=m["probe_lag_min"])
+    prices = {t: float(v) for t, v in i.ffill().iloc[-1].items() if pd.notna(v)}
+    return prices, fresh
+
+
 def check_once(mk, force=False):
     m, r = MARKETS[mk], RULES[mk]
     s = load_state(mk)
@@ -144,23 +187,33 @@ def check_once(mk, force=False):
         s["last_note"] = "자동매매 꺼짐"
         save_state(mk, s)
         return s["last_note"]
-    if not force and not market_open(mk):
-        s["last_note"] = "장 닫힘 — 확인만 하고 매매 안 함"
+    if not force and not in_window(mk):
+        s["last_note"] = f"운영 시간 아님 — {m['bot_window_text']}에만 매매"
         save_state(mk, s)
         return s["last_note"]
+
+    prices, fresh = live_prices(mk, r["tickers"])
+    if not force and not fresh:
+        s["last_note"] = "휴장 또는 시세 없음 — 매매 안 함"
+        save_state(mk, s)
+        return s["last_note"]
+    daily = daily_closes(mk, r["tickers"])
 
     today = datetime.now().strftime("%Y-%m-%d")
     sold_today = {x.get("코드", x["종목"]) for x in s["history"] if x["구분"] == "매도" and x["시간"].startswith(today)}
     notes = []
     for sym in r["tickers"]:
-        t = yf.Ticker(sym)
-        hist = t.history(period="6mo")["Close"]
-        if hist.empty:
+        hist = daily[sym].dropna() if sym in daily else pd.Series(dtype=float)
+        if hist.empty or sym not in prices:
             notes.append(f"{short(m, sym)} 데이터 없음")
             continue
-        price = float(t.fast_info["last_price"])
+        price = prices[sym]
         close = hist.copy()
-        close.iloc[-1] = price          # 오늘 봉 = 지금 가격
+        today_d = pd.Timestamp.now(tz=m["tz"]).normalize().tz_localize(None)
+        if close.index[-1] >= today_d:
+            close.iloc[-1] = price      # 오늘 봉이 있으면 지금 가격으로 바꾸고
+        else:
+            close.loc[today_d] = price  # 아직 없으면 오늘 봉을 새로 붙임
         ma, rv = indicators(close, r)
         ma_v, rsi_v = ma.iloc[-1], rv.iloc[-1]
         if sym in s["holdings"]:
