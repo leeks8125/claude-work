@@ -22,7 +22,7 @@ The landing page `index.html` at the root links to all of them. Add a card there
 ### Python projects (run on the PC, not on Pages)
 | Folder | What | How to run | Open when the owner says |
 |---|---|---|---|
-| `stock-sim/` | 미국주식 모의투자: virtual $10,000, real Yahoo Finance prices (Streamlit + yfinance) | double-click `run.bat`, or `python -m streamlit run app.py` → http://localhost:8501 | "모의투자 열어줘", "주식 열어줘" |
+| `stock-sim/` | 주식 모의투자 for 미장 (US, $10,000) and 국장 (KR, ₩10,000,000): manual trading, 🤖 auto-trading bot, 🧪 backtest (Streamlit + yfinance) | double-click `run.bat`, or `python -m streamlit run app.py` → http://localhost:8501 | "모의투자 열어줘", "주식 열어줘", "국장 열어줘" |
 
 - Trades are saved per PC in `stock-sim/data/portfolio.json`, which is gitignored. Never commit it.
 - To check a change, test it with `streamlit.testing.v1.AppTest` (buy, sell, oversell, bad ticker). For a screenshot, use Playwright with `channel="msedge"`, because headless Edge `--screenshot` captures a blank page before Streamlit renders.

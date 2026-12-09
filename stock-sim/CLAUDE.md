@@ -1,4 +1,4 @@
-# stock-sim (미국주식 모의투자)
+# stock-sim (주식 모의투자: 미장 + 국장)
 
 Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the commit/push rule. This file holds the project context so work can continue on any PC.
 
@@ -72,6 +72,25 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
   - the cached 5-year backtest chart (blue = bot, orange = hold)
   - the log tail, and a reset option
 - To test it, run the scratch-style checks: rule unit tests, buy/sell accounting, `check_once()` closed and forced, and the disabled state. Back up and restore the real `bot_portfolio.json` and `bot_log.txt` around tests.
+
+## 국장 (Korean market), added 2026-12-09
+- The owner asked for "국장도 같은 형식으로", so the same app now covers both markets.
+  - A segmented control at the top switches markets: 🗽 미장 / 🏯 국장. Flag emojis render as "US"/"KR" letters on Windows, so they aren't used.
+  - All three tabs take a market dict `m` from `markets.py`.
+- `markets.py` holds per-market settings: currency, decimals, start cash, `fee_buy`/`fee_sell`, popular tickers, data-file suffix, market-open probe, hours text, and the helpers `money`, `resolve`, `short`, `name_of`, `axis`, `tip`, `col`.
+  - Don't put `~` in hours or caption text: Streamlit markdown turns a pair of tildes into strikethrough.
+- KR specifics:
+  - Start cash ₩10,000,000, whole shares, prices shown with 0 decimals.
+  - Costs: broker fee 0.015% on both sides, plus 증권거래세 0.20% on sells (the 2026 rate; ETFs are treated the same for simplicity).
+  - Market hours are 09:00–15:30 KST. The open-check probe is KODEX 200 (069500.KS), with a 40-minute lag allowance because Yahoo's KR 5m bars lag about 20 minutes.
+  - Tickers are `######.KS` (KOSPI) or `.KQ` (KOSDAQ). `resolve()` accepts a Korean name (from `KR_NAMES`, about 30 popular stocks, partial match allowed) or a 6-digit code.
+  - Yahoo returns bogus MUTUALFUND data for the wrong suffix, so a code is valid only if `info.quoteType` is EQUITY or ETF **and** `info.exchange` matches (KS→KSC, KQ→KOE).
+- Data files use the suffix `_kr`: `portfolio_kr.json`, `bot_portfolio_kr.json`, `bot_log_kr.txt`. The US files keep their original names.
+- Bot:
+  - `bot.RULES` is keyed by market. KR tickers are 삼성전자, SK하이닉스, 현대차, NAVER, KB금융, at ₩1,800,000 per trade, with the same indicator rules as US.
+  - `python bot.py --once` checks both markets. The same `StockSimBot` task covers both. `--market KR` limits a run to one market.
+  - KR 5-year backtest: +13.5% (MDD −4.9%) vs. equal-weight buy-and-hold +287% (MDD −55.8%).
+- Data note: Samsung and SK hynix both fell about 30% on 2026-07-31 in Yahoo data. No split is recorded, so this is treated as real.
 
 ## Ideas not done yet (only if the owner asks)
 - A chart of total assets over time, built from history or daily snapshots.
