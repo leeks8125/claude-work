@@ -55,7 +55,7 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
 - The rules live in `bot.RULES`. Live trading and the backtest share `indicators` / `should_buy` / `exit_reason`, so they always match.
   - Tickers: AAPL, MSFT, NVDA, AMZN, GOOGL. Separate virtual account of $10,000, at most $1,800 per buy, whole shares.
   - Buy when price > 50-day MA **and** 5-day RSI < 30 (a dip inside an uptrend). Don't re-buy a ticker sold the same day.
-  - Sell on +8% (익절), on −4% (손절), or when price < 50-day MA × 0.97 (추세 이탈). Fee 0.25% each way.
+  - Sell on +8% (익절; since 2026-12-09 half at +4% first), on −4% (손절), or when price < 50-day MA × 0.97 (추세 이탈). Fee 0.25% each way.
   - The first draft used RSI14 < 40, which traded only 3 times in 5 years. Six variants were compared, and RSI5 < 30 was picked because it trades about monthly and sits in the middle of the results, not at the top, to avoid overfitting.
   - 5-year backtest of the chosen rule: 57 trades, +12% (MDD −9.7%), vs. equal-weight buy-and-hold +124% (MDD −42%). The owner was told this honestly.
 - State is kept in `data/bot_portfolio.json` (gitignored), with the same shape as the manual account plus `entry`, `bought`, `이유`, `enabled`, `last_check`, `last_note`. The log is in `data/bot_log.txt`.
@@ -134,6 +134,15 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
 - `backtest(mk, years, tickers=...)` uses one batch `yf.download`; tickers listed later are skipped until they have data. **Look-ahead bias**: today's top 100 already includes past winners, so results flatter the rule. Results on 2026-12-09:
   - KR: bot +81.8% (MDD −22.5%, 937 trades, 37% win) vs. hold-the-same-100 +401% (MDD −52.6%).
   - US: bot −8.8% (MDD −46%, 603 trades, 37% win) vs. hold +173% (MDD −29.8%). Fees (0.25% each way) and frequent stop-losses eat the edge. The owner was told honestly.
+
+## Half take-profit + 20% sizing (2026-12-09)
+- The owner asked: "+4에 반절 익절 +8에 전부익절로 하고 매수금액은 최대 총계좌금액의 20%".
+- `RULES`: `half_profit` 0.04, `take_profit` 0.08, `max_weight` 0.20 (the fixed `per_trade` was removed). `exit_decision(price, h, ma, r)` returns `(reason, qty)`: full exit on +8% / −4% / trend break, otherwise `절반 익절` of `qty // 2` once (`h["half_done"]`; skipped when qty is 1). `buy_qty()` caps a buy at 20% of cash + holdings at current prices. `trade()` handles partial sells (proportional cost, realized P/L on the sold part). Live and backtest share these.
+- 5-year backtest on the same top-100 lists (look-ahead bias applies), told to the owner honestly:
+  - KR: old rule (no half, 18%) +37.6% (MDD −33.1%) → new +12.8% (MDD −32.3%), win rate 36% → 53%.
+  - US: old +3.8% (MDD −44.2%) → new −2.6% (MDD −42.4%), win rate 38% → 57%.
+  - Variant "after the half sale, stop at break-even": KR −6.1%, US +13.1%. Mixed, so not adopted.
+  - Hold the same stocks: KR +401%, US +175%.
 
 ## Ideas not done yet (only if the owner asks)
 - **Next step the owner chose: 한국투자증권 (KIS) 모의투자 API**, then a small real account later (the owner first wants to watch the current Yahoo version). They asked about 삼성증권: no personal Open API was found; 키움, 토스, KB, LS have REST APIs, but KIS is recommended (모의투자 server, most docs). Planned design (verify limits in the official docs when connecting):

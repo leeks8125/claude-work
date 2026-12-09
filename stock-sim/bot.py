@@ -27,17 +27,19 @@ _COMMON = {
     "ma": 50,                 # 추세 판단용 이동평균 (일)
     "rsi_n": 5,
     "rsi_buy": 30,            # 최근 5일 RSI가 이 값보다 낮으면 '잠깐 떨어짐'
-    "take_profit": 0.08,      # +8% 익절
+    "half_profit": 0.04,      # +4%에 절반 익절
+    "take_profit": 0.08,      # +8%에 남은 수량 전부 익절
+    "max_weight": 0.20,       # 한 번 살 때 최대 금액 = 총 계좌금액(현금+주식)의 20%
     "stop_loss": 0.04,        # -4% 손절
     "trend_exit": 0.03,       # 50일 평균보다 3% 넘게 아래면 정리
 }
 RULES = {
     # tickers: 거래 상위 목록을 못 받을 때만 쓰는 예비 종목
     "US": {**_COMMON, "tickers": ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL"],
-           "start_cash": 10_000.0, "per_trade": 1_800.0,
+           "start_cash": 10_000.0,
            "top_n": 100, "region": "us", "min_cap": 2e9, "min_cap_text": "$20억"},
     "KR": {**_COMMON, "tickers": ["005930.KS", "000660.KS", "005380.KS", "035420.KS", "105560.KS"],
-           "start_cash": 10_000_000.0, "per_trade": 1_800_000.0,
+           "start_cash": 10_000_000.0,
            "top_n": 100, "region": "kr", "min_cap": 5e11, "min_cap_text": "₩5천억"},
 }
 MAX_RUN_MIN = 330         # 실행 한 번이 도는 최대 시간 (GitHub 한도 6시간보다 여유 있게) — 넘으면 다음 실행이 이어받음
@@ -132,9 +134,9 @@ def rules_text(mk):
     return [
         f"종목: 전날 거래대금 상위 {r['top_n']}개 (시가총액 {r['min_cap_text']} 이상, ETF 제외, 매일 장 전 갱신) "
         f"+ 이미 들고 있는 종목",
-        f"자금: 전용 가상 계좌 {money(m, r['start_cash'], 0)}, 한 종목에 최대 {money(m, r['per_trade'], 0)}",
+        f"자금: 전용 가상 계좌 {money(m, r['start_cash'], 0)}, 한 번 살 때 최대 총 계좌금액의 {r['max_weight']*100:.0f}%",
         f"살 때: 가격이 {r['ma']}일 평균보다 위(오르는 흐름) + 최근 {r['rsi_n']}일 RSI {r['rsi_buy']} 미만(잠깐 떨어짐)",
-        f"팔 때: +{r['take_profit']*100:.0f}% 익절 / -{r['stop_loss']*100:.0f}% 손절 / "
+        f"팔 때: +{r['half_profit']*100:.0f}%에 절반 익절, +{r['take_profit']*100:.0f}%에 나머지 전부 익절 / -{r['stop_loss']*100:.0f}% 손절 / "
         f"{r['ma']}일 평균보다 {r['trend_exit']*100:.0f}% 넘게 아래로 내려가면 정리",
         f"확인: {m['bot_window_text']}, 1분마다 (이 시간 밖에서는 사지도 팔지도 않음) · "
         f"판 종목은 그날 다시 사지 않음 · {m['fee_text']}",
@@ -173,14 +175,23 @@ def indicators(close, r):
     return close.rolling(r["ma"]).mean(), rsi(close, r["rsi_n"])
 
 
-def exit_reason(price, entry, ma, r):
+def exit_decision(price, h, ma, r):
+    """팔지 판단 → (이유, 팔 수량) 또는 None. h: {"qty", "entry", "half_done"}."""
+    entry, qty = h["entry"], h["qty"]
     if price >= entry * (1 + r["take_profit"]):
-        return "익절"
+        return "익절", qty
     if price <= entry * (1 - r["stop_loss"]):
-        return "손절"
+        return "손절", qty
     if price < ma * (1 - r["trend_exit"]):
-        return "추세 이탈"
+        return "추세 이탈", qty
+    if not h.get("half_done") and qty >= 2 and price >= entry * (1 + r["half_profit"]):
+        return "절반 익절", qty // 2
     return None
+
+
+def buy_qty(price, cash, total, fee_buy, r):
+    """총 계좌금액의 max_weight 안에서, 가진 현금으로 살 수 있는 만큼 (1주 단위)."""
+    return int(min(total * r["max_weight"], cash) // (price * (1 + fee_buy)))
 
 
 def should_buy(price, ma, rsi_v, r):
@@ -205,6 +216,7 @@ def save_state(mk, s):
     s["rules"] = rules_text(mk)          # 웹페이지가 규칙·익절가·손절가를 보여줄 수 있도록 함께 저장
     s["start_cash"] = RULES[mk]["start_cash"]
     s["take_profit"], s["stop_loss"] = RULES[mk]["take_profit"], RULES[mk]["stop_loss"]
+    s["half_profit"] = RULES[mk]["half_profit"]
     s["market"] = mk
     f = state_file(mk)
     f.parent.mkdir(exist_ok=True)
@@ -279,9 +291,16 @@ def trade(mk, s, kind, sym, qty, price, reason, name=None):
         amount, profit = gross + fee, None
     else:
         fee = gross * m["fee_sell"]
-        h = s["holdings"].pop(sym)
+        h = s["holdings"][sym]
+        part_cost = h["cost"] * qty / h["qty"]          # 일부만 팔면 원가도 그 비율만큼
         s["cash"] += gross - fee
-        amount, profit = gross - fee, gross - fee - h["cost"]
+        amount, profit = gross - fee, gross - fee - part_cost
+        if qty >= h["qty"]:
+            s["holdings"].pop(sym)
+        else:
+            h["qty"] -= qty
+            h["cost"] -= part_cost
+            h["half_done"] = True
     s["history"].append({"시간": now, "거래일": market_day(mk), "구분": kind, "종목": name, "코드": sym,
                          "수량": qty, "단가": price, "금액": amount, "실현손익": profit, "이유": reason})
     log(mk, f"{kind} {name} {qty}주 @ {money(m, price)} — {reason}"
@@ -338,12 +357,14 @@ def check_once(mk, force=False):
         ma_v, rsi_v = ma.iloc[-1], rv.iloc[-1]
         if sym in s["holdings"]:
             h = s["holdings"][sym]
-            why = exit_reason(price, h["entry"], ma_v, r)
-            if why:
-                trade(mk, s, "매도", sym, h["qty"], price,
+            ex = exit_decision(price, h, ma_v, r)
+            if ex:
+                why, n = ex
+                trade(mk, s, "매도", sym, n, price,
                       f"{why} (산 가격 {money(m, h['entry'])} → {price / h['entry'] * 100 - 100:+.1f}%)")
         elif sym not in sold_today and should_buy(price, ma_v, rsi_v, r):
-            qty = int(min(r["per_trade"], s["cash"]) // (price * (1 + m["fee_buy"])))
+            total = s["cash"] + sum(x["qty"] * prices.get(k, x["entry"]) for k, x in s["holdings"].items())
+            qty = buy_qty(price, s["cash"], total, m["fee_buy"], r)
             if qty >= 1:
                 trade(mk, s, "매수", sym, qty, price, f"{r['ma']}일 평균 {money(m, ma_v)} 위 + RSI {rsi_v:.0f}",
                       names.get(sym))
@@ -445,15 +466,23 @@ def backtest(mk, years=5, r=None, tickers=None):
                 continue
             ma_v, rsi_v = ind[t][0].at[d], ind[t][1].at[d]
             if t in hold:
-                why = exit_reason(p, hold[t]["entry"], ma_v, r)
-                if why:
-                    h = hold.pop(t)
-                    got = h["qty"] * p * (1 - m["fee_sell"])
+                ex = exit_decision(p, hold[t], ma_v, r)
+                if ex:
+                    why, n = ex
+                    h = hold[t]
+                    got, part_cost = n * p * (1 - m["fee_sell"]), h["cost"] * n / h["qty"]
                     cash += got
                     trades.append({"종목": short(m, t), "산 날": h["date"], "판 날": d, "이유": why,
-                                   "수익률(%)": (got / h["cost"] - 1) * 100})
+                                   "수익률(%)": (got / part_cost - 1) * 100})
+                    if n >= h["qty"]:
+                        hold.pop(t)
+                    else:
+                        h["qty"] -= n
+                        h["cost"] -= part_cost
+                        h["half_done"] = True
             elif should_buy(p, ma_v, rsi_v, r):
-                qty = int(min(r["per_trade"], cash) // (p * (1 + m["fee_buy"])))
+                total = cash + sum(h["qty"] * closes.at[d, k] for k, h in hold.items())
+                qty = buy_qty(p, cash, total, m["fee_buy"], r)
                 if qty >= 1:
                     cost = qty * p * (1 + m["fee_buy"])
                     cash -= cost
