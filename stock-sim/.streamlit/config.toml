@@ -1,0 +1,26 @@
+# 화면 테마 — 봇 현황 웹페이지(stock-bot/index.html)와 같은 '은행 창구 + 통장' 디자인
+[theme]
+font = "'IBM Plex Sans KR':https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap"
+codeFont = "'IBM Plex Mono':https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap"
+baseRadius = "small"
+showWidgetBorder = true
+
+[theme.light]
+primaryColor = "#cf2e2e"            # 매수 = 빨강 (한국식)
+backgroundColor = "#e8edee"
+secondaryBackgroundColor = "#dde5e6"
+textColor = "#1d292d"
+borderColor = "#c6d1d3"
+redColor = "#cf2e2e"
+blueColor = "#1f5fc0"
+greenColor = "#1a8a4a"
+
+[theme.dark]
+primaryColor = "#f2716b"
+backgroundColor = "#12191b"
+secondaryBackgroundColor = "#1b2427"
+textColor = "#e2eaeb"
+borderColor = "#2a3639"
+redColor = "#f2716b"
+blueColor = "#6fa2f0"
+greenColor = "#46c47c"

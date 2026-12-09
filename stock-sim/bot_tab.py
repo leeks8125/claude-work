@@ -11,6 +11,7 @@ import pandas as pd
 import streamlit as st
 
 import bot
+import ui
 from markets import axis, col, money, short
 
 RAW = "https://raw.githubusercontent.com/leeks8125/claude-work/main/stock-sim/bot-data/"
@@ -48,7 +49,7 @@ def perf_chart(m, eq, bh, start):
     x = alt.X("날짜:T", title=None, axis=alt.Axis(grid=False, format="%y.%m"))
     lines = alt.Chart(long).mark_line(strokeWidth=2).encode(
         x=x, y=alt.Y("금액:Q", title=None, axis=axis(m)),
-        color=alt.Color("방식:N", scale=alt.Scale(domain=names, range=["#2563eb", "#ea580c"]),
+        color=alt.Color("방식:N", scale=alt.Scale(domain=names, range=["#1f5fc0", "#8a9a9d"]),
                         legend=alt.Legend(orient="top", title=None)))
     base = alt.Chart(pd.DataFrame({"y": [start]})).mark_rule(color="gray", strokeDash=[2, 2]).encode(y="y:Q")
     hit = alt.Chart(df).mark_rule(opacity=0).encode(
@@ -94,13 +95,13 @@ def render(m, quote):
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("봇 총 자산", money(m, total), f"{(total / start - 1) * 100:+.2f}% (시작 대비)")
     m2.metric("현금", money(m, s["cash"]))
-    m3.metric("보유 종목", f"{len(rows)}개", money(m, stock_value) + " 평가금액", delta_color="off")
+    m3.metric(f"보유 종목 (평가 {money(m, stock_value, 0)})", f"{len(rows)}개")
     sells = [x for x in s["history"] if x["구분"] == "매도"]
     win = sum(1 for x in sells if (x["실현손익"] or 0) > 0)
     m4.metric("매도 횟수 / 승률", f"{len(sells)}번", f"승률 {win / len(sells) * 100:.0f}%" if sells else None,
               delta_color="off")
 
-    st.markdown("**💼 봇이 들고 있는 종목**")
+    st.markdown("**봇이 들고 있는 종목**")
     if rows:
         st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", column_config={
             c: col(m, c) for c in ["산 가격", "현재가", "절반 익절가", "익절 가격", "손절 가격", "평가손익"]
@@ -108,13 +109,9 @@ def render(m, quote):
     else:
         st.caption("지금은 들고 있는 종목이 없어요. 규칙에 맞는 순간이 오면 봇이 사요.")
 
-    st.markdown("**🧾 봇의 매매 기록**")
-    if s["history"]:
-        hdf = pd.DataFrame(s["history"][::-1]).drop(columns=["코드"], errors="ignore")
-        st.dataframe(hdf, hide_index=True, width="stretch",
-                     column_config={c: col(m, c) for c in ["단가", "금액", "실현손익"]})
-    else:
-        st.caption("아직 매매 기록이 없어요.")
+    st.markdown("**봇의 매매 기록**")
+    ui.passbook(m, s["history"], start, s.get("created"), f"{m['label'][2:]} 봇 전용 가상 계좌",
+                "아직 찍힌 거래가 없어요. 봇이 사고팔면 한 줄씩 여기 찍혀요.")
 
     with st.expander("📈 이 규칙의 과거 성적 (최근 5년 백테스트)"):
         with st.spinner("계산 중..."):

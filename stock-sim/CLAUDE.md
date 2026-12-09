@@ -183,3 +183,7 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
 ### One-month report (2026-12-09)
 - Owner: "run it for a month from tomorrow and tell me the result". `bot.py --report` (REPORT_FROM = 2026-12-10) sums both accounts (value, return, buys/sells, win rate, realized P/L, holdings) plus the same-period KOSPI (^KS11) / S&P500 (^GSPC) change, writes `bot-data/report.json`, and sends it by ntfy.
 - `.github/workflows/stock-bot-report.yml` runs it on 2027-01-10 10:00 KST (cron `0 1 10 1 *`, would repeat every Jan 10 — delete the file after). Can also be run by hand (workflow_dispatch).
+
+### App redesign (2026-12-09)
+- Same design family as the stock-bot web page ("bank counter + passbook"): `.streamlit/config.toml` sets the light/dark theme (grey-blue background, IBM Plex Sans KR / IBM Plex Mono, red primary = 매수). `ui.py` injects CSS (metric deltas recolored Korean-style: up red, down blue; 매도 button blue via the `st-key-sell_*` class) and `ui.passbook()` draws trade history as a passbook (date · memo · ±amount · running balance from start_cash, newest on top). Used for the manual history (app.py) and the bot history (bot_tab.py). Chart colors: line #1f5fc0, buy #cf2e2e, sell #1f5fc0.
+- Restart the app after changing `config.toml` (theme is read at startup).

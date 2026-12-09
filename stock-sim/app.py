@@ -12,12 +12,14 @@ import yfinance as yf
 
 import backtest
 import bot_tab
+import ui
 from markets import MARKETS, axis, col, data_file, money, name_of, resolve, short, tip
 
 PERIODS = {"1개월": "1mo", "3개월": "3mo", "6개월": "6mo", "1년": "1y", "5년": "5y"}
-LINE_COLOR = "#3b82f6"
+LINE_COLOR = "#1f5fc0"
 
 st.set_page_config(page_title="주식 모의투자", page_icon="📈", layout="wide")
+ui.style()
 
 
 # ---------- 저장 / 불러오기 (시장별 계좌) ----------
@@ -95,7 +97,7 @@ mk = m["key"]
 pf = load(m)
 rate = usd_krw()
 
-st.title(f"📈 {m['title']} 모의투자")
+st.title(f"{m['title']} 모의투자")
 st.caption(f"가상의 {money(m, m['start_cash'], 0)}으로 실제 {m['title'][:2]} 주가를 사고팔아 보는 연습장 · {m['fee_text']} · "
            f"주가는 Yahoo Finance 기준({m['delay']}) · 장 시간 {m['hours']}")
 
@@ -153,7 +155,7 @@ with tab_trade:
     left, right = st.columns([3, 2], gap="large")
 
     with left:
-        st.subheader("🔍 종목 보기")
+        st.subheader("종목 보기")
         if sym_key not in st.session_state:
             st.session_state[sym_key] = m["default"]
         btns = st.columns(5) + st.columns(5)
@@ -184,7 +186,7 @@ with tab_trade:
         st.altair_chart(price_chart(m, history(sym, PERIODS[period])), width="stretch")
 
     with right:
-        st.subheader("💸 사고팔기")
+        st.subheader("사고팔기")
         held = pf["holdings"].get(sym, {"qty": 0})["qty"]
         st.write(f"**{disp}** 현재가 {money(m, q['price'])} · 보유 {held}주 · 현금 {money(m, pf['cash'])}")
         max_buy = int(pf["cash"] // (q["price"] * (1 + m["fee_buy"])))
@@ -195,7 +197,7 @@ with tab_trade:
                    f"최대 매수 가능 {max_buy}주")
 
         b1, b2 = st.columns(2)
-        if b1.button("🟥 매수", width="stretch", type="primary", key=f"buy_{mk}"):
+        if b1.button("매수", width="stretch", type="primary", key=f"buy_{mk}"):
             if gross + fee_b > pf["cash"]:
                 st.error("현금이 부족해요.")
             else:
@@ -209,7 +211,7 @@ with tab_trade:
                 save(m, pf)
                 st.success(f"{disp} {qty}주 매수 완료!")
                 st.rerun()
-        if b2.button("🟦 매도", width="stretch", key=f"sell_{mk}"):
+        if b2.button("매도", width="stretch", key=f"sell_{mk}"):
             if qty > held:
                 st.error(f"보유 수량({held}주)보다 많이 팔 수 없어요.")
             else:
@@ -228,10 +230,10 @@ with tab_trade:
                 save(m, pf)
                 st.success(f"{disp} {qty}주 매도 완료! 실현손익 {money(m, profit)}")
                 st.rerun()
-        st.caption("🟥 매수 / 🟦 매도 — 한국식 색 표시예요.")
+        st.caption("매수는 빨강, 매도는 파랑 — 한국식 색이에요.")
 
     st.divider()
-    st.subheader("💼 내 보유 종목")
+    st.subheader("내 보유 종목")
 
     @st.fragment(run_every=run_every)
     def holdings_table():
@@ -245,15 +247,12 @@ with tab_trade:
 
     holdings_table()
 
-    st.subheader("🧾 거래 내역")
+    st.subheader("거래 내역")
     if pf["history"]:
-        hist_df = pd.DataFrame(pf["history"][::-1])
         realized = sum(x["실현손익"] or 0 for x in pf["history"])
         st.caption(f"총 {len(pf['history'])}건 · 누적 실현손익 {money(m, realized)}")
-        st.dataframe(hist_df, hide_index=True, width="stretch",
-                     column_config={c: col(m, c) for c in ["단가", "금액", "실현손익"]})
-    else:
-        st.caption("거래 내역이 없어요.")
+    ui.passbook(m, pf["history"], m["start_cash"], pf.get("created"), f"{m['label'][2:]} 모의투자 통장",
+                "아직 찍힌 거래가 없어요. 위에서 사고팔면 한 줄씩 여기 찍혀요.")
 
     with st.expander("⚙️ 처음부터 다시 시작"):
         st.write(f"{m['label']} 계좌의 모든 보유 종목과 거래 내역을 지우고 현금 {money(m, m['start_cash'], 0)}으로 "

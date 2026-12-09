@@ -17,7 +17,7 @@ DEFAULT_PERIOD = {"1d": "5년", "1h": "6개월"}
 MA, RSI = "이동평균선 교차", "RSI (많이 떨어지면 사고, 많이 오르면 팔기)"
 STRATEGY_COLOR = "#2563eb"   # 내 전략 (파랑)
 HOLD_COLOR = "#ea580c"       # 그냥 들고 있기 (주황)
-BUY_COLOR, SELL_COLOR = "#dc2626", "#2563eb"  # 한국식: 매수 빨강, 매도 파랑
+BUY_COLOR, SELL_COLOR = "#cf2e2e", "#1f5fc0"  # 한국식: 매수 빨강, 매도 파랑
 
 
 # ---------- 계산 (화면과 분리해 테스트 가능) ----------
