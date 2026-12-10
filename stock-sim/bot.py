@@ -134,8 +134,12 @@ def load_universe(mk):
     try:
         old = saved["list"] if saved else []
         lst = fetch_universe(mk, {u["sym"]: u["name"] for u in old})   # 아는 종목은 이름을 다시 찾지 않음
-        if len(lst) < 10:
+        if len(lst) < 10 and not old:
             raise ValueError(f"종목이 {len(lst)}개뿐")
+        top_n = RULES[mk]["top_n"]
+        if len(lst) < top_n and old:   # 장 초반엔 오늘 거래가 있는 종목이 적게 잡힘 → 전날 순위로 채움 (2026-12-10: 12개만 잡힘)
+            have = {u["sym"] for u in lst}
+            lst = lst + [u for u in old if u["sym"] not in have][:top_n - len(lst)]
         f.parent.mkdir(exist_ok=True)
         f.write_text(json.dumps({"date": today, "made": kst_str(), "ts": time.time(), "list": lst},
                                 ensure_ascii=False, indent=1), encoding="utf-8")
