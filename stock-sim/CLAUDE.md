@@ -187,3 +187,7 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
 ### App redesign (2026-12-09)
 - Same design family as the stock-bot web page ("bank counter + passbook"): `.streamlit/config.toml` sets the light/dark theme (grey-blue background, IBM Plex Sans KR / IBM Plex Mono, red primary = 매수). `ui.py` injects CSS (metric deltas recolored Korean-style: up red, down blue; 매도 button blue via the `st-key-sell_*` class) and `ui.passbook()` draws trade history as a passbook (date · memo · ±amount · running balance from start_cash, newest on top). Used for the manual history (app.py) and the bot history (bot_tab.py). Chart colors: line #1f5fc0, buy #cf2e2e, sell #1f5fc0.
 - Restart the app after changing `config.toml` (theme is read at startup).
+
+### Backup schedule runs (2026-12-10)
+- On 2026-12-09 GitHub never fired the US crons (13:15 / 14:15 / 17:30 UTC), and the KR 23:45 cron had not fired by 00:17 UTC (09:17 KST); one stray run at 16:00 UTC came in as KR and skipped. KR was started by hand (workflow_dispatch) at 09:18 KST on 12-10.
+- Fix: hourly backup crons during each session (KR `5 0-6 * * 1-5`, US `35 13-20 * * 1-5`) replace the old single handoff crons (`0 3`, `30 17`). Concurrency per market keeps one running + one pending, so backups wait, then take over after the 330-minute handoff, or exit at once when the session is over. No duplicate trading.
