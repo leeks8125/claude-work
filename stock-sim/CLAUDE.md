@@ -206,3 +206,4 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
 - Page: `stock-bot/compare.html` shows a side-by-side table, a daily return chart (purple #6b4fb8 / teal #0f8f78; dark #9a82ea / #2fae96; validated with the dataviz palette checker), the "couldn't afford" list, and recent trades. Linked from the stock-bot footer and the root index.
 - Why they differ: at 20% per buy, the ₩100만 account can spend about ₩20만 per stock, so stocks priced above that (SK하이닉스, 효성중공업 …) are skipped.
 - Same day: added a ₩1억 account (`_100m`, "1억 계좌"). The page now compares three accounts: amber #b0651a/#d0873c (1억), purple (1000만), teal (100만), all-pairs CVD check passed. Table labels were shortened for 390px.
+- 12-14: cancelling a run that was less than 10 minutes old broke the chain, because the minimum-duration sleep outlasted the cancel grace period. Now a cancelled job dispatches immediately (`job.status == cancelled`). Restarted KR by hand.
