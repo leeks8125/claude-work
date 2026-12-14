@@ -464,6 +464,112 @@ def next_session(mk, now):
     raise RuntimeError("다음 장을 못 찾음")
 
 
+# ---------- 멈춤 감시: 장 밖에서 기다리는 봇이 다른 시장 봇을 지켜봄 (2026-12-14) ----------
+STALL_MIN = 25            # 장중인데 이 시간(분) 넘게 확인 기록이 없으면 멈춘 것으로 봄
+WATCH_EVERY = 300         # 기다리는 동안 몇 초마다 확인할지
+
+
+def remote_state(mk, acct=""):
+    """GitHub(origin/main)에 올라간 다른 봇의 기록 — 그 봇은 10분마다 저장함."""
+    path = "stock-sim/bot-data/" + state_file(mk, acct).name
+    try:
+        subprocess.run(["git", "fetch", "-q", "origin", "main"], capture_output=True, timeout=60)
+        out = subprocess.run(["git", "show", f"origin/main:{path}"], capture_output=True, timeout=30)
+        return json.loads(out.stdout.decode("utf-8")) if out.returncode == 0 else None
+    except Exception as e:
+        print("감시: 기록 읽기 실패", e)
+        return None
+
+
+def restart_bot(mk):
+    """멈춘 봇 다시 켜기 — 돌고는 있는데 멈췄으면 취소(그러면 마지막 단계가 다음 실행을 예약), 아예 없으면 새로 실행."""
+    try:
+        out = subprocess.run(["gh", "run", "list", "--workflow", "stock-bot.yml", "--status", "in_progress",
+                              "--json", "databaseId,displayTitle"], capture_output=True, timeout=60)
+        runs = [r for r in json.loads(out.stdout or b"[]") if r["displayTitle"].endswith(f"({mk})")]
+        if runs:
+            for r in runs:
+                subprocess.run(["gh", "run", "cancel", str(r["databaseId"])], capture_output=True, timeout=60)
+            return True
+        out = subprocess.run(["gh", "workflow", "run", "stock-bot.yml", "--ref", "main", "-f", f"market={mk}"],
+                             capture_output=True, timeout=60)
+        return out.returncode == 0
+    except Exception as e:
+        print("감시: 다시 켜기 실패", e)
+        return False
+
+
+def watch_others(me, alerted):
+    """다른 시장이 장중인데 STALL_MIN분 넘게 기록이 없으면 휴대폰 알림 + 다시 켜기 (시장마다 1시간에 한 번까지)."""
+    for mk in MARKETS:
+        if mk == me or mk not in ACCOUNTS:
+            continue
+        m = MARKETS[mk]
+        now = pd.Timestamp.now(tz=m["tz"])
+        start, end = window(mk, now)
+        if now.weekday() >= 5 or not (start + pd.Timedelta(minutes=20) <= now < end):
+            continue
+        if time.time() - alerted.get(mk, 0) < 3600:
+            continue
+        s = remote_state(mk)
+        if s is None:
+            continue
+        last = s.get("last_check")
+        if last and last[:10] == kst_str()[:10] and (s.get("last_note") or "").startswith(("휴장", "오늘 운영 끝")):
+            continue   # 오늘 휴장이라 일찍 끝남 — 정상
+        age = (kst_now() - pd.Timestamp(last, tz="Asia/Seoul")).total_seconds() / 60 if last else 9999
+        print(me, f"감시: {mk} 마지막 확인 {last} ({age:.0f}분 전)")
+        if age < STALL_MIN:
+            continue
+        alerted[mk] = time.time()
+        ok = restart_bot(mk)
+        name = "국장" if mk == "KR" else "미장"
+        when = f"{age:.0f}분째" if last else "오늘"
+        notify(f"⚠️ {name} 봇 멈춤", f"장중인데 {when} 확인 기록이 없어요 (마지막 {last or '없음'}). "
+               + ("자동으로 다시 켜는 중 — 10분쯤 뒤 페이지를 확인하세요." if ok
+                  else "자동으로 다시 켜지 못했어요. Claude에게 '봇 다시 켜줘'라고 해주세요."), ["warning"])
+        log(me, f"감시: {mk} 봇 멈춤 ({when}) — 다시 켜기 {'성공' if ok else '실패'}")
+
+
+def idle_until(mk, target):
+    """target 시각까지 기다리면서 WATCH_EVERY초마다 다른 시장 봇을 지켜봄."""
+    alerted = {}
+    while True:
+        left = (target - pd.Timestamp.now(tz=target.tz)).total_seconds()
+        if left <= 0:
+            return
+        try:
+            watch_others(mk, alerted)
+        except Exception as e:   # 감시가 실패해도 매매에는 영향 없게
+            print("감시 오류:", e)
+        left = (target - pd.Timestamp.now(tz=target.tz)).total_seconds()
+        time.sleep(max(0, min(WATCH_EVERY, left)))
+
+
+def close_summary(mk):
+    """장 마감 요약 알림 — 계좌마다 총자산, 시작 대비 수익률, 오늘 변화, 오늘 매매 건수."""
+    m = MARKETS[mk]
+    today = market_day(mk)
+    name = "국장" if mk == "KR" else "미장"
+    rows = []
+    for a in sorted(ACCOUNTS[mk], key=lambda a: -start_cash(mk, a)):
+        s = load_state(mk, a)
+        if (s.get("last_note") or "").startswith("휴장"):
+            notify(f"🌙 {name} 오늘 휴장", "오늘은 시세가 없어 매매하지 않았어요.", ["zzz"])
+            return
+        total = s["cash"] + sum(x["qty"] * s.get("last_prices", {}).get(k, x["entry"]) for k, x in s["holdings"].items())
+        start = start_cash(mk, a)
+        days = sorted(d for d in s.get("equity", {}) if d < today)
+        prev = s["equity"][days[-1]] if days else start
+        n = sum(1 for x in s["history"] if x.get("거래일", x["시간"][:10]) == today)
+        label = money(m, start, 0).replace("₩10,000,000", "1000만원").replace("₩1,000,000", "100만원") \
+                                  .replace("₩100,000,000", "1억")
+        rows.append(f"{label}: {money(m, total)} ({total / start * 100 - 100:+.2f}%) · "
+                    f"오늘 {total / prev * 100 - 100:+.2f}% · 매매 {n}건 · 보유 {len(s['holdings'])}")
+    notify(f"📒 {name} 장 마감 ({today})", "\n".join(rows), ["memo"])
+    print("\n".join(rows))
+
+
 def run_loop(mk, push=False, chain=False):
     """chain=True: 이어달리기 모드. 장 밖이면 다음 장 시작까지(최대 MAX_RUN_MIN분) 기다렸다가 매매하고,
     끝나면 워크플로가 다음 실행을 예약한다. (2026-12: GitHub 예약 실행이 몇 시간씩 늦거나 빠져서 도입)"""
@@ -476,10 +582,10 @@ def run_loop(mk, push=False, chain=False):
             wait = (start - now).total_seconds() - 120          # 장 시작 2분 전에 깨어남
             if now + pd.Timedelta(seconds=wait) >= stop_at:
                 print(mk, f"다음 장({start:%m-%d %H:%M})까지 {wait / 3600:.1f}시간 — {MAX_RUN_MIN}분 기다리고 다음 실행에 넘김")
-                time.sleep(max(0, (stop_at - now).total_seconds()))
+                idle_until(mk, stop_at)
                 return
             print(mk, f"다음 장({start:%m-%d %H:%M})까지 {wait / 60:.0f}분 기다림")
-            time.sleep(max(0, wait))
+            idle_until(mk, now + pd.Timedelta(seconds=wait))
             load_universe(mk)
             time.sleep(max(0, (start - pd.Timestamp.now(tz=m["tz"])).total_seconds()))
     start, end = window(mk, pd.Timestamp.now(tz=m["tz"]))
@@ -527,6 +633,7 @@ def run_loop(mk, push=False, chain=False):
         save_state(mk, s, a)
     if push:
         git_push(f"자동매매 {mk}: 오늘 운영 끝")
+    close_summary(mk)
 
 
 # ---------- 백테스트 (일봉 종가 기준) ----------
