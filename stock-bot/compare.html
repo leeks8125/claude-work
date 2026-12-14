@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>1억 · 1000만원 · 100만원 — 자동매매 봇 비교</title>
+<title>시작 금액별 비교 — 자동매매 봇</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -31,6 +31,11 @@
   .wrap { max-width: 680px; margin: 0 auto; padding: 20px 18px 56px; }
   a { color: inherit; }
   :focus-visible { outline: 2px solid var(--down); outline-offset: 2px; }
+  .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 999px; padding: 3px; }
+  .seg button { border: 0; background: none; color: var(--muted); font: 600 14px/1 "IBM Plex Sans KR", sans-serif;
+                padding: 8px 14px; border-radius: 999px; cursor: pointer; }
+  .seg button[aria-selected="true"] { background: var(--ink); color: var(--bg); }
+  .nav { display: flex; align-items: center; gap: 14px; }
   .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 28px; font-size: 14px; color: var(--muted); }
   .live { display: flex; align-items: center; gap: 8px; }
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line); flex: none; }
@@ -82,22 +87,38 @@
 <div class="wrap">
   <div class="top">
     <div class="live" id="live"><span class="dot"></span><span>불러오는 중</span></div>
-    <a href="./">봇 현황으로</a>
+    <div class="nav">
+      <div class="seg" role="tablist" aria-label="시장">
+        <button role="tab" data-mk="KR" aria-selected="true">국장</button>
+        <button role="tab" data-mk="US" aria-selected="false">미장</button>
+      </div>
+    </div>
   </div>
   <main id="view"><h1>세 계좌 기록을 불러오는 중이에요.</h1></main>
   <footer>
-    <p>국장 봇 하나가 같은 시세, 같은 규칙으로 세 가상 계좌를 동시에 굴려요. 다른 건 시작 금액뿐이에요. 실제 돈은 움직이지 않고, 이 페이지는 1분마다 새로고침돼요.</p>
+    <p>시장마다 봇 하나가 같은 시세, 같은 규칙으로 세 가상 계좌를 동시에 굴려요. 다른 건 시작 금액뿐이에요. 실제 돈은 움직이지 않고, 이 페이지는 1분마다 새로고침돼요.</p>
     <p><a href="./">봇 현황</a> · <a href="../">처음으로</a></p>
   </footer>
 </div>
 <script>
-const ACC = [
-  { key: "huge", file: "bot_portfolio_kr_100m.json", name: "1억 계좌" },
-  { key: "big", file: "bot_portfolio_kr.json", name: "1000만원 계좌" },
-  { key: "small", file: "bot_portfolio_kr_1m.json", name: "100만원 계좌" },
-];
+const MK = {
+  KR: { label: "국장", cur: "₩", dec: 0, acc: [
+          { key: "huge", file: "bot_portfolio_kr_100m.json", name: "1억 계좌" },
+          { key: "big", file: "bot_portfolio_kr.json", name: "1000만원 계좌" },
+          { key: "small", file: "bot_portfolio_kr_1m.json", name: "100만원 계좌" }],
+        why: "100만원 계좌는 1주에 20만원이 넘는 종목을 못 사요. 반대로 1억 계좌는 한 번에 2천만원어치를 사요.",
+        skipEmpty: "살 때가 온 종목이 1주에 20만원을 넘으면 여기 찍혀요." },
+  US: { label: "미장", cur: "$", dec: 2, acc: [
+          { key: "huge", file: "bot_portfolio_100k.json", name: "$100,000 계좌" },
+          { key: "big", file: "bot_portfolio.json", name: "$10,000 계좌" },
+          { key: "small", file: "bot_portfolio_1k.json", name: "$1,000 계좌" }],
+        why: "$1,000 계좌는 1주에 $200가 넘는 종목(SPY, MSFT 같은)을 못 사요. 반대로 $100,000 계좌는 한 번에 $20,000어치를 사요.",
+        skipEmpty: "살 때가 온 종목이 1주에 $200를 넘으면 여기 찍혀요." },
+};
+let market = new URLSearchParams(location.search).get("m") === "US" ? "US" : "KR";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const won = v => (v < 0 ? "-" : "") + "₩" + Math.round(Math.abs(v)).toLocaleString("ko-KR");
+const won = v => { const c = MK[market], d = Math.abs(v) >= 1000 ? 0 : c.dec;
+  return (v < 0 ? "-" : "") + c.cur + Math.abs(v).toLocaleString("ko-KR", { minimumFractionDigits: d, maximumFractionDigits: d }); };
 const pct = v => (v >= 0 ? "+" : "") + v.toFixed(2) + "%";
 const cls = v => v > 0 ? "up" : v < 0 ? "down" : "";
 
@@ -183,13 +204,15 @@ function hookChart() {
 }
 
 async function refresh() {
+  const mk = market, ACC = MK[mk].acc;
   const all = await Promise.all(ACC.map(x => load(x.file)));
+  if (mk !== market) return;   // 탭을 바꾸는 사이 늦게 도착한 결과는 버림
   const view = document.getElementById("view"), live = document.getElementById("live");
   const ok = ACC.map((x, i) => ({ ...x, s: all[i] })).filter(x => x.s);
   const a = (ok.find(x => x.key === "big") || ok[0] || {}).s;
   if (!a || ok.length < 2) {
     live.innerHTML = '<span class="dot"></span><span>준비 중</span>';
-    view.innerHTML = `<h1>비교할 계좌가 아직 만들어지지 않았어요. <span class="soft">봇이 다음에 시세를 확인할 때 자동으로 생겨요.</span></h1>`;
+    view.innerHTML = `<h1>${MK[mk].label} 비교 계좌가 아직 만들어지지 않았어요. <span class="soft">봇이 다음 장에서 처음 시세를 확인할 때 자동으로 생겨요.</span></h1>`;
     return;
   }
   const S = ok.map(x => stats(x.s));
@@ -226,7 +249,7 @@ async function refresh() {
     .sort((p, q) => q["시간"].localeCompare(p["시간"])).slice(0, 20);
   const skippedHtml = skipped.length
     ? `<ul class="list">${skipped.map(x => `<li><span><span class="tag ${x.acc.key}">${x.acc.name.replace(" 계좌", "")}</span>${esc(x["종목"])}</span><span class="r">1주 ${won(x["가격"])} · 쓸 수 있던 돈 ${won(x["쓸 수 있는 돈"])}<br>${esc(x["시간"].slice(5))}</span></li>`).join("")}</ul>`
-    : `<div class="empty">아직 없어요. 살 때가 온 종목이 1주에 20만원을 넘으면 여기 찍혀요.</div>`;
+    : `<div class="empty">아직 없어요. ${MK[mk].skipEmpty}</div>`;
 
   const trades = ok.flatMap(x => (x.s.history || []).map(t => ({ ...t, acc: x })))
     .sort((p, q) => (q["시간"] || "").localeCompare(p["시간"] || "")).slice(0, 20);
@@ -237,13 +260,23 @@ async function refresh() {
 
   view.innerHTML = `
     <h1>${head}</h1>
-    <p class="lead">국장 봇이 똑같은 규칙으로 ${ok.map(x => x.name.replace(" 계좌", "")).join(", ")} 계좌를 함께 굴려요. 한 번에 총자산의 20%까지만 사기 때문에, 100만원 계좌는 1주에 20만원이 넘는 종목을 못 사요. 반대로 1억 계좌는 한 번에 2천만원어치를 사요. 결과가 갈리는 이유는 대부분 여기서 나와요.${missing.length ? ` (${missing.join(", ")}는 봇이 다음에 확인할 때 생겨요.)` : ""}</p>
+    <p class="lead">${MK[mk].label} 봇이 똑같은 규칙으로 ${ok.map(x => x.name.replace(" 계좌", "")).join(", ")} 계좌를 함께 굴려요. 한 번에 총자산의 20%까지만 사기 때문에, ${MK[mk].why} 결과가 갈리는 이유는 대부분 여기서 나와요.${missing.length ? ` (${missing.join(", ")}는 봇이 다음에 확인할 때 생겨요.)` : ""}</p>
     <section><h2>나란히 보기</h2><p class="sub">${esc((a.created || "").slice(0, 10))}부터. 수익률이 빨강이면 오른 것, 파랑이면 내린 것이에요.</p>${table}</section>
     <section><h2>날짜별 수익률</h2><p class="sub">날마다 장 마감 무렵의 총자산 기준이에요. 그래프에 손가락이나 마우스를 올리면 그날 숫자가 나와요.</p>${chart(series)}</section>
     <section><h2>돈이 모자라 못 산 종목</h2><p class="sub">살 조건은 맞았는데 1주 값이 한 번에 쓸 수 있는 돈보다 비쌌던 경우예요. 같은 종목은 하루 한 번만 적어요.</p>${skippedHtml}</section>
     <section><h2>최근 거래</h2><p class="sub">모든 계좌 거래를 최근 것부터 20개까지 보여줘요.</p>${tradesHtml}</section>`;
   hookChart();
 }
+document.querySelectorAll(".seg button").forEach(b => {
+  b.setAttribute("aria-selected", b.dataset.mk === market);
+  b.onclick = () => {
+    market = b.dataset.mk;
+    document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-selected", x === b));
+    history.replaceState(null, "", "?m=" + market);
+    document.getElementById("view").innerHTML = "<h1>불러오는 중이에요.</h1>";
+    refresh();
+  };
+});
 refresh();
 setInterval(refresh, 60 * 1000);
 </script>
