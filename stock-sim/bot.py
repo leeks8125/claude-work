@@ -53,8 +53,8 @@ BOT_DATA = Path(__file__).parent / "bot-data"   # GitHub에 저장되는 봇 기
 KST = "Asia/Seoul"
 # 같은 시세·같은 규칙으로 동시에 굴리는 가상 계좌들: 접미사 → 시작 금액 (None = RULES 기본)
 # 2026-12-14 주인 요청: 국장을 100만원으로 했을 때와 비교 (한 번에 20만원까지라 비싼 종목은 못 삼)
-ACCOUNTS = {"KR": {"": None, "_1m": 1_000_000.0}, "US": {"": None}}
-ACCOUNT_LABEL = {"": "", "_1m": "100만원 계좌"}
+ACCOUNTS = {"KR": {"": None, "_1m": 1_000_000.0, "_100m": 100_000_000.0}, "US": {"": None}}   # 1억: 2026-12-14 추가
+ACCOUNT_LABEL = {"": "", "_1m": "100만원 계좌", "_100m": "1억 계좌"}
 
 
 def start_cash(mk, acct=""):

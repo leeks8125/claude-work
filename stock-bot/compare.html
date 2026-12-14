@@ -3,18 +3,18 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>1000만원 vs 100만원 — 자동매매 봇 비교</title>
+<title>1억 · 1000만원 · 100만원 — 자동매매 봇 비교</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  /* 봇 현황 페이지(index.html)와 같은 '은행 창구 + 통장' 디자인. 두 계좌 색: 보라(1000만원) · 청록(100만원) — 색약 검사 통과 */
+  /* 봇 현황 페이지(index.html)와 같은 '은행 창구 + 통장' 디자인. 계좌 색: 주황(1억) · 보라(1000만원) · 청록(100만원) — 색약 검사 통과 (라이트·다크 각각) */
   :root {
     color-scheme: light;
     --bg: #e8edee; --ink: #1d292d; --muted: #5b6a6e; --rule: #c6d1d3; --line: #9fb0b3;
     --book: #eef5ec; --book-line: #cfdfcd; --book-ink: #2a3d33;
     --up: #cf2e2e; --down: #1f5fc0; --live: #1a8a4a;
-    --big: #6b4fb8; --small: #0f8f78;
+    --huge: #b0651a; --big: #6b4fb8; --small: #0f8f78;
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -22,7 +22,7 @@
       --bg: #12191b; --ink: #e2eaeb; --muted: #93a3a6; --rule: #2a3639; --line: #4a5a5d;
       --book: #17211c; --book-line: #26362c; --book-ink: #cfe3d4;
       --up: #f2716b; --down: #6fa2f0; --live: #46c47c;
-      --big: #9a82ea; --small: #2fae96;
+      --huge: #d0873c; --big: #9a82ea; --small: #2fae96;
     }
   }
   * { box-sizing: border-box; }
@@ -43,15 +43,16 @@
   .sub { font-size: 14px; color: var(--muted); margin: 0 0 16px; }
   .empty { font-size: 15px; color: var(--muted); padding: 14px 0; border-top: 1px solid var(--rule); }
   .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
-  .sw.big { background: var(--big); } .sw.small { background: var(--small); }
+  .sw.huge { background: var(--huge); } .sw.big { background: var(--big); } .sw.small { background: var(--small); }
   .up { color: var(--up); } .down { color: var(--down); }
 
   /* 나란히 비교 표 */
   table.cmp { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   .cmp th, .cmp td { padding: 11px 6px; border-bottom: 1px solid var(--rule); text-align: right; vertical-align: top; }
-  .cmp th:first-child, .cmp td:first-child { text-align: left; color: var(--muted); font-size: 14px; font-weight: 400; }
+  .cmp th:first-child, .cmp td:first-child { text-align: left; color: var(--muted); font-size: 14px; font-weight: 400; white-space: nowrap; }
   .cmp thead th { font-size: 15px; font-weight: 600; border-bottom: 2px solid var(--ink); white-space: nowrap; }
-  .cmp td b { font-weight: 600; font-size: 17px; }
+  .cmp td b { font-weight: 600; font-size: 16px; }
+  @media (max-width: 420px) { .cmp td b { font-size: 14px; } .cmp th, .cmp td { padding-left: 3px; padding-right: 3px; } }
   .cmp td small { display: block; color: var(--muted); font-size: 12px; }
 
   /* 그래프 */
@@ -70,7 +71,7 @@
   ul.list li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--rule); font-size: 15px; }
   ul.list .r { color: var(--muted); font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; }
   .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 0 6px; border-radius: 3px; margin-right: 6px; color: #fff; }
-  .tag.big { background: var(--big); } .tag.small { background: var(--small); }
+  .tag.huge { background: var(--huge); } .tag.big { background: var(--big); } .tag.small { background: var(--small); }
   @media (prefers-color-scheme: dark) { .tag { color: #0d1416; } }
 
   footer { font-size: 13px; color: var(--muted); margin-top: 28px; }
@@ -83,14 +84,15 @@
     <div class="live" id="live"><span class="dot"></span><span>불러오는 중</span></div>
     <a href="./">봇 현황으로</a>
   </div>
-  <main id="view"><h1>두 계좌 기록을 불러오는 중이에요.</h1></main>
+  <main id="view"><h1>세 계좌 기록을 불러오는 중이에요.</h1></main>
   <footer>
-    <p>국장 봇 하나가 같은 시세, 같은 규칙으로 두 가상 계좌를 동시에 굴려요. 다른 건 시작 금액뿐이에요. 실제 돈은 움직이지 않고, 이 페이지는 1분마다 새로고침돼요.</p>
+    <p>국장 봇 하나가 같은 시세, 같은 규칙으로 세 가상 계좌를 동시에 굴려요. 다른 건 시작 금액뿐이에요. 실제 돈은 움직이지 않고, 이 페이지는 1분마다 새로고침돼요.</p>
     <p><a href="./">봇 현황</a> · <a href="../">처음으로</a></p>
   </footer>
 </div>
 <script>
 const ACC = [
+  { key: "huge", file: "bot_portfolio_kr_100m.json", name: "1억 계좌" },
   { key: "big", file: "bot_portfolio_kr.json", name: "1000만원 계좌" },
   { key: "small", file: "bot_portfolio_kr_1m.json", name: "100만원 계좌" },
 ];
@@ -123,7 +125,7 @@ function stats(s) {
 function chart(series) {
   // series: [{key, name, pts: [[date, ret%], ...]}]
   const dates = [...new Set(series.flatMap(s => s.pts.map(p => p[0])))].sort();
-  if (dates.length < 2) return `<div class="empty">그래프는 둘째 날부터 그려져요. 지금은 두 계좌 모두 ${esc(dates[0] || "오늘")} 기록 하나뿐이에요.</div>`;
+  if (dates.length < 2) return `<div class="empty">그래프는 둘째 날부터 그려져요. 지금은 모든 계좌가 ${esc(dates[0] || "오늘")} 기록 하나뿐이에요.</div>`;
   const W = Math.max(300, Math.min(680, document.getElementById("view").clientWidth || 360)), H = 220, L = 46, R = 104, T = 12, B = 26;
   const vals = series.flatMap(s => s.pts.map(p => p[1])).concat([0]);
   let lo = Math.min(...vals), hi = Math.max(...vals);
@@ -148,7 +150,7 @@ function chart(series) {
   const labels = ends.map(({ s, yv }) => `<text class="lbl" x="${W - R + 8}" y="${yv.toFixed(1)}" dy="4" fill="var(--${s.key})">${esc(s.name.replace(" 계좌", ""))} ${pct(s.pts[s.pts.length - 1][1])}</text>`).join("");
   window.__chart = { dates, series, x, y, W };
   return `<div class="legend">${series.map(s => `<span><span class="sw ${s.key}"></span>${esc(s.name)}</span>`).join("")}</div>
-    <div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="두 계좌의 날짜별 수익률">
+    <div class="chart" id="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="계좌별 날짜별 수익률">
       ${grid}${ticks}${lines}${labels}
       <line id="cross" class="grid" y1="${T}" y2="${H - B}" style="display:none"/>
       ${series.map(s => `<circle id="dot-${s.key}" r="4" fill="var(--${s.key})" stroke="var(--bg)" stroke-width="2" style="display:none"/>`).join("")}
@@ -181,60 +183,65 @@ function hookChart() {
 }
 
 async function refresh() {
-  const [a, b] = await Promise.all(ACC.map(x => load(x.file)));
+  const all = await Promise.all(ACC.map(x => load(x.file)));
   const view = document.getElementById("view"), live = document.getElementById("live");
-  if (!a || !b) {
+  const ok = ACC.map((x, i) => ({ ...x, s: all[i] })).filter(x => x.s);
+  const a = (ok.find(x => x.key === "big") || ok[0] || {}).s;
+  if (!a || ok.length < 2) {
     live.innerHTML = '<span class="dot"></span><span>준비 중</span>';
-    view.innerHTML = `<h1>100만원 계좌가 아직 만들어지지 않았어요. <span class="soft">봇이 다음에 시세를 확인할 때 자동으로 생겨요.</span></h1>`;
+    view.innerHTML = `<h1>비교할 계좌가 아직 만들어지지 않았어요. <span class="soft">봇이 다음에 시세를 확인할 때 자동으로 생겨요.</span></h1>`;
     return;
   }
-  const S = [stats(a), stats(b)];
+  const S = ok.map(x => stats(x.s));
+  const missing = ACC.filter((x, i) => !all[i]).map(x => x.name);
   const note = a.last_note || "";
   const active = a.last_check && (Date.now() - new Date(a.last_check.replace(" ", "T") + ":00+09:00")) < 20 * 60 * 1000
                  && !/^(오늘 운영 끝|운영 시간 아님|휴장)/.test(note);
   live.innerHTML = `<span class="dot ${active ? "on" : ""}"></span><span>${active ? "운영 중" : "쉬는 중"} · ${esc((a.last_check || "").slice(5).replace("-", "/"))} 확인</span>`;
 
   const traded = S.some(s => s.buys + s.sells > 0);
-  const gap = S[0].ret - S[1].ret;
+  const rank = S.map((s, i) => [s.ret, ok[i].name]).sort((p, q) => q[0] - p[0]);
+  const spread = rank[0][0] - rank[rank.length - 1][0];
   const head = !traded
-    ? `같은 규칙, 다른 시작 금액. <span class="soft">두 계좌 모두 아직 첫 거래를 기다리고 있어요.</span>`
-    : Math.abs(gap) < 0.05
-      ? `지금은 두 계좌 수익률이 거의 같아요. <span class="soft">${pct(S[0].ret)}로 나란히 가고 있어요.</span>`
-      : `지금은 ${gap > 0 ? "1000만원" : "100만원"} 계좌가 앞서요. <span class="soft">수익률 차이 ${Math.abs(gap).toFixed(2)}%포인트.</span>`;
+    ? `같은 규칙, 다른 시작 금액. <span class="soft">${ok.length}개 계좌 모두 아직 첫 거래를 기다리고 있어요.</span>`
+    : spread < 0.05
+      ? `지금은 계좌끼리 수익률이 거의 같아요. <span class="soft">모두 ${pct(rank[0][0])} 근처예요.</span>`
+      : `지금은 ${rank[0][1]}가 앞서요. <span class="soft">${rank[0][1]} ${pct(rank[0][0])}, 가장 뒤인 ${rank[rank.length - 1][1]} ${pct(rank[rank.length - 1][0])}.</span>`;
 
   const row = (label, f) => `<tr><td>${label}</td>${S.map(f).map(v => `<td>${v}</td>`).join("")}</tr>`;
   const table = `<table class="cmp">
-    <thead><tr><th></th>${ACC.map(x => `<th><span class="sw ${x.key}"></span>${x.name}</th>`).join("")}</tr></thead>
-    ${row("지금 총자산", s => `<b>${won(s.total)}</b><small>시작 ${won(s.start)}</small>`)}
+    <thead><tr><th></th>${ok.map(x => `<th><span class="sw ${x.key}"></span>${x.name.replace(" 계좌", "")}</th>`).join("")}</tr></thead>
+    ${row("총자산", s => `<b>${won(s.total)}</b>`)}
     ${row("수익률", s => `<b class="${cls(s.ret)}">${pct(s.ret)}</b>`)}
-    ${row("산 / 판 횟수", s => `${s.buys}번 / ${s.sells}번`)}
+    ${row("산 / 판", s => `${s.buys} / ${s.sells}번`)}
     ${row("이긴 비율", s => s.sells ? `${Math.round(s.wins / s.sells * 100)}%` : "판 적 없음")}
-    ${row("들고 있는 종목", s => `${s.holds}개`)}
-    ${row("돈이 모자라 못 산 횟수", s => `${s.skipped.length}번`)}
+    ${row("보유 종목", s => `${s.holds}개`)}
+    ${row("못 산 횟수", s => `${s.skipped.length}번`)}
   </table>`;
 
-  const series = ACC.map((x, i) => ({ key: x.key, name: x.name,
+  const series = ok.map((x, i) => ({ key: x.key, name: x.name,
     pts: Object.entries(S[i].eq).sort().map(([d, v]) => [d, (v / S[i].start - 1) * 100]) }));
 
-  const skipped = (b.skipped || []).slice().reverse().slice(0, 15);
+  const skipped = ok.flatMap(x => (x.s.skipped || []).map(k => ({ ...k, acc: x })))
+    .sort((p, q) => q["시간"].localeCompare(p["시간"])).slice(0, 20);
   const skippedHtml = skipped.length
-    ? `<ul class="list">${skipped.map(x => `<li><span>${esc(x["종목"])}</span><span class="r">1주 ${won(x["가격"])} · 쓸 수 있던 돈 ${won(x["쓸 수 있는 돈"])}<br>${esc(x["시간"].slice(5))}</span></li>`).join("")}</ul>`
+    ? `<ul class="list">${skipped.map(x => `<li><span><span class="tag ${x.acc.key}">${x.acc.name.replace(" 계좌", "")}</span>${esc(x["종목"])}</span><span class="r">1주 ${won(x["가격"])} · 쓸 수 있던 돈 ${won(x["쓸 수 있는 돈"])}<br>${esc(x["시간"].slice(5))}</span></li>`).join("")}</ul>`
     : `<div class="empty">아직 없어요. 살 때가 온 종목이 1주에 20만원을 넘으면 여기 찍혀요.</div>`;
 
-  const trades = ACC.flatMap((x, i) => ([a, b][i].history || []).map(t => ({ ...t, acc: x })))
+  const trades = ok.flatMap(x => (x.s.history || []).map(t => ({ ...t, acc: x })))
     .sort((p, q) => (q["시간"] || "").localeCompare(p["시간"] || "")).slice(0, 20);
   const tradesHtml = trades.length
     ? `<ul class="list">${trades.map(t => `<li><span><span class="tag ${t.acc.key}">${t.acc.name.replace(" 계좌", "")}</span>${esc(t["구분"])} ${esc(t["종목"])} ${t["수량"]}주</span>
         <span class="r">${won(t["단가"])}${t["실현손익"] != null ? ` · <span style="white-space:nowrap" class="${cls(t["실현손익"])}">${t["실현손익"] >= 0 ? "+" : ""}${won(t["실현손익"]).replace("-", "")}${t["실현손익"] < 0 ? " 손실" : ""}</span>` : ""}<br>${esc((t["시간"] || "").slice(5))}</span></li>`).join("")}</ul>`
-    : `<div class="empty">아직 거래가 없어요. 봇이 사고팔면 두 계좌 거래가 여기 섞여서 찍혀요.</div>`;
+    : `<div class="empty">아직 거래가 없어요. 봇이 사고팔면 모든 계좌 거래가 여기 섞여서 찍혀요.</div>`;
 
   view.innerHTML = `
     <h1>${head}</h1>
-    <p class="lead">국장 봇이 똑같은 규칙으로 ${won(S[0].start)} 계좌와 ${won(S[1].start)} 계좌를 함께 굴려요. 한 번에 총자산의 20%까지만 사기 때문에, 100만원 계좌는 1주에 20만원이 넘는 종목을 못 사요. 결과가 갈리는 이유는 대부분 여기서 나와요.</p>
+    <p class="lead">국장 봇이 똑같은 규칙으로 ${ok.map(x => x.name.replace(" 계좌", "")).join(", ")} 계좌를 함께 굴려요. 한 번에 총자산의 20%까지만 사기 때문에, 100만원 계좌는 1주에 20만원이 넘는 종목을 못 사요. 반대로 1억 계좌는 한 번에 2천만원어치를 사요. 결과가 갈리는 이유는 대부분 여기서 나와요.${missing.length ? ` (${missing.join(", ")}는 봇이 다음에 확인할 때 생겨요.)` : ""}</p>
     <section><h2>나란히 보기</h2><p class="sub">${esc((a.created || "").slice(0, 10))}부터. 수익률이 빨강이면 오른 것, 파랑이면 내린 것이에요.</p>${table}</section>
     <section><h2>날짜별 수익률</h2><p class="sub">날마다 장 마감 무렵의 총자산 기준이에요. 그래프에 손가락이나 마우스를 올리면 그날 숫자가 나와요.</p>${chart(series)}</section>
-    <section><h2>100만원 계좌가 돈이 모자라 못 산 종목</h2><p class="sub">살 조건은 맞았는데 1주 값이 한 번에 쓸 수 있는 돈보다 비쌌던 경우예요. 같은 종목은 하루 한 번만 적어요.</p>${skippedHtml}</section>
-    <section><h2>최근 거래</h2><p class="sub">두 계좌 거래를 최근 것부터 20개까지 보여줘요.</p>${tradesHtml}</section>`;
+    <section><h2>돈이 모자라 못 산 종목</h2><p class="sub">살 조건은 맞았는데 1주 값이 한 번에 쓸 수 있는 돈보다 비쌌던 경우예요. 같은 종목은 하루 한 번만 적어요.</p>${skippedHtml}</section>
+    <section><h2>최근 거래</h2><p class="sub">모든 계좌 거래를 최근 것부터 20개까지 보여줘요.</p>${tradesHtml}</section>`;
   hookChart();
 }
 refresh();
