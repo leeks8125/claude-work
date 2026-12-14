@@ -546,7 +546,7 @@ def idle_until(mk, target):
         time.sleep(max(0, min(WATCH_EVERY, left)))
 
 
-def close_summary(mk):
+def close_summary(mk, test=False):
     """장 마감 요약 알림 — 계좌마다 총자산, 시작 대비 수익률, 오늘 변화, 오늘 매매 건수."""
     m = MARKETS[mk]
     today = market_day(mk)
@@ -566,7 +566,7 @@ def close_summary(mk):
                                   .replace("₩100,000,000", "1억")
         rows.append(f"{label}: {money(m, total)} ({total / start * 100 - 100:+.2f}%) · "
                     f"오늘 {total / prev * 100 - 100:+.2f}% · 매매 {n}건 · 보유 {len(s['holdings'])}")
-    notify(f"📒 {name} 장 마감 ({today})", "\n".join(rows), ["memo"])
+    notify(("[시험] " if test else "") + f"📒 {name} 장 마감 ({today})", "\n".join(rows), ["memo"])
     print("\n".join(rows))
 
 
@@ -755,6 +755,10 @@ if __name__ == "__main__":
         report()
     elif "--test-notify" in args:
         notify("🤖 자동매매 봇 알림 시험", "이 알림이 보이면 설정 완료! 봇이 사고팔 때 이렇게 알려드려요.", ["white_check_mark"])
+        notify("[시험] ⚠️ 국장 봇 멈춤", "장중인데 30분째 확인 기록이 없어요 (마지막 예시). "
+               "자동으로 다시 켜는 중 — 10분쯤 뒤 페이지를 확인하세요. (이건 시험 알림이에요)", ["warning"])
+        for mk in ("KR", "US"):
+            close_summary(mk, test=True)
     elif "--loop" in args:
         for mk in markets:
             run_loop(mk, push="--push" in args, chain="--chain" in args)
