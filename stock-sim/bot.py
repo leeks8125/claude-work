@@ -51,10 +51,18 @@ UNIVERSE_REFRESH_MIN = 10  # 장중에 이 간격(분)마다 금일 거래대금
 PRE_WAIT_MIN = 40         # 장 시작 전 이 시간 안에 실행되면 장 시작까지 기다림
 BOT_DATA = Path(__file__).parent / "bot-data"   # GitHub에 저장되는 봇 기록 (웹페이지도 이걸 읽음)
 KST = "Asia/Seoul"
+# 같은 시세·같은 규칙으로 동시에 굴리는 가상 계좌들: 접미사 → 시작 금액 (None = RULES 기본)
+# 2026-12-14 주인 요청: 국장을 100만원으로 했을 때와 비교 (한 번에 20만원까지라 비싼 종목은 못 삼)
+ACCOUNTS = {"KR": {"": None, "_1m": 1_000_000.0}, "US": {"": None}}
+ACCOUNT_LABEL = {"": "", "_1m": "100만원 계좌"}
 
 
-def state_file(mk):
-    return BOT_DATA / f"bot_portfolio{MARKETS[mk]['suffix']}.json"
+def start_cash(mk, acct=""):
+    return ACCOUNTS[mk].get(acct) or RULES[mk]["start_cash"]
+
+
+def state_file(mk, acct=""):
+    return BOT_DATA / f"bot_portfolio{MARKETS[mk]['suffix']}{acct}.json"
 
 
 def log_file(mk):
@@ -156,12 +164,12 @@ def load_universe(mk):
         return [{"sym": t, "value": 0, "name": short(MARKETS[mk], t)} for t in RULES[mk]["tickers"]]
 
 
-def rules_text(mk):
+def rules_text(mk, acct=""):
     m, r = MARKETS[mk], RULES[mk]
     return [
         f"종목: 금일 거래대금 상위 {r['top_n']}개 (시가총액 {r['min_cap_text']} 이상, {'ETF·우선주 제외' if mk == 'KR' else '1배 주식형 ETF 30개 포함 · 레버리지·인버스 제외'}, 장중 {UNIVERSE_REFRESH_MIN}분마다 갱신 · 장 시작 직후는 전날 순위) "
         f"+ 이미 들고 있는 종목",
-        f"자금: 전용 가상 계좌 {money(m, r['start_cash'], 0)}, 한 번 살 때 최대 총 계좌금액의 {r['max_weight']*100:.0f}%",
+        f"자금: 전용 가상 계좌 {money(m, start_cash(mk, acct), 0)}, 한 번 살 때 최대 총 계좌금액의 {r['max_weight']*100:.0f}%",
         f"살 때: 가격이 {r['ma']}일 평균보다 위(오르는 흐름) + 최근 {r['rsi_n']}일 RSI {r['rsi_buy']} 미만(잠깐 떨어짐)",
         f"팔 때: " + (f"+{r['half_profit']*100:.0f}%에 절반 익절, " if r.get("half_profit") else "")
         + f"+{r['take_profit']*100:.0f}% 익절 / -{r['stop_loss']*100:.0f}% 손절 / "
@@ -227,26 +235,27 @@ def should_buy(price, ma, rsi_v, r):
 
 
 # ---------- 저장 ----------
-def new_state(mk):
-    return {"cash": RULES[mk]["start_cash"], "holdings": {}, "history": [], "enabled": True,
+def new_state(mk, acct=""):
+    return {"cash": start_cash(mk, acct), "holdings": {}, "history": [], "enabled": True,
             "created": kst_str(), "last_check": None, "last_note": None, "last_prices": {},
-            "start_cash": RULES[mk]["start_cash"], "rules": rules_text(mk)}
+            "start_cash": start_cash(mk, acct), "rules": rules_text(mk, acct)}
 
 
-def load_state(mk):
-    f = state_file(mk)
+def load_state(mk, acct=""):
+    f = state_file(mk, acct)
     if f.exists():
         return json.loads(f.read_text(encoding="utf-8"))
-    return new_state(mk)
+    return new_state(mk, acct)
 
 
-def save_state(mk, s):
-    s["rules"] = rules_text(mk)          # 웹페이지가 규칙·익절가·손절가를 보여줄 수 있도록 함께 저장
-    s["start_cash"] = RULES[mk]["start_cash"]
+def save_state(mk, s, acct=""):
+    s["rules"] = rules_text(mk, acct)    # 웹페이지가 규칙·익절가·손절가를 보여줄 수 있도록 함께 저장
+    s["start_cash"] = start_cash(mk, acct)
+    s["account"] = acct
     s["take_profit"], s["stop_loss"] = RULES[mk]["take_profit"], RULES[mk]["stop_loss"]
     s["half_profit"] = RULES[mk]["half_profit"]
     s["market"] = mk
-    f = state_file(mk)
+    f = state_file(mk, acct)
     f.parent.mkdir(exist_ok=True)
     f.write_text(json.dumps(s, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -306,8 +315,9 @@ def live_prices(mk, tickers):
 
 
 # ---------- 실전 (가상 계좌) ----------
-def trade(mk, s, kind, sym, qty, price, reason, name=None):
+def trade(mk, s, kind, sym, qty, price, reason, name=None, acct=""):
     m = MARKETS[mk]
+    tag = f"[{ACCOUNT_LABEL[acct]}] " if acct else ""
     name = name or s.get("names", {}).get(sym) or short(m, sym)
     s.setdefault("names", {})[sym] = name
     gross = qty * price
@@ -331,78 +341,101 @@ def trade(mk, s, kind, sym, qty, price, reason, name=None):
             h["half_done"] = True
     s["history"].append({"시간": now, "거래일": market_day(mk), "구분": kind, "종목": name, "코드": sym,
                          "수량": qty, "단가": price, "금액": amount, "실현손익": profit, "이유": reason})
-    log(mk, f"{kind} {name} {qty}주 @ {money(m, price)} — {reason}"
+    log(mk, f"{tag}{kind} {name} {qty}주 @ {money(m, price)} — {reason}"
         + (f" (손익 {money(m, profit)})" if profit is not None else ""))
-    notify(f"{'🔴 매수' if kind == '매수' else '🔵 매도'} {name} ({m['label']})",
+    notify(f"{'🔴 매수' if kind == '매수' else '🔵 매도'} {name} ({m['label']}{' · ' + ACCOUNT_LABEL[acct] if acct else ''})",
            f"{qty}주 @ {money(m, price)} · 금액 {money(m, amount)}"
            + (f"\n실현손익 {money(m, profit)}" if profit is not None else "") + f"\n{reason}",
            ["chart_with_upwards_trend"] if kind == "매수" else ["moneybag"])
 
 
 def check_once(mk, force=False):
+    """모든 계좌(ACCOUNTS)를 같은 시세로 한 번 확인. 기본 계좌의 요약을 돌려줌."""
     m, r = MARKETS[mk], RULES[mk]
-    s = load_state(mk)
-    s["last_check"] = kst_str()
-    if not s.get("enabled", True):
-        s["last_note"] = "자동매매 꺼짐"
-        save_state(mk, s)
-        return s["last_note"]
+    states = {a: load_state(mk, a) for a in ACCOUNTS[mk]}
+    for s in states.values():
+        s["last_check"] = kst_str()
+
+    def finish(note):
+        for a, s in states.items():
+            s["last_note"] = note
+            save_state(mk, s, a)
+        return note
+
+    if not states[""].get("enabled", True):
+        return finish("자동매매 꺼짐")
     if not force and not in_window(mk):
-        s["last_note"] = f"운영 시간 아님 — {m['bot_window_text']}에만 매매"
-        save_state(mk, s)
-        return s["last_note"]
+        return finish(f"운영 시간 아님 — {m['bot_window_text']}에만 매매")
 
     uni = load_universe(mk)
     names = {u["sym"]: u["name"] for u in uni}
-    tickers = list(dict.fromkeys([u["sym"] for u in uni] + list(s["holdings"])))   # 거래대금 순 + 보유 종목
+    held = [k for s in states.values() for k in s["holdings"]]
+    tickers = list(dict.fromkeys([u["sym"] for u in uni] + held))   # 거래대금 순 + 보유 종목
     prices, fresh = live_prices(mk, tickers)
     if not force and not fresh:
-        s["last_note"] = "휴장 또는 시세 없음 — 매매 안 함"
-        save_state(mk, s)
-        return s["last_note"]
+        return finish("휴장 또는 시세 없음 — 매매 안 함")
     daily = daily_closes(mk, tickers)
 
-    today = market_day(mk)
-    sold_today = {x.get("코드", x["종목"]) for x in s["history"]
-                  if x["구분"] == "매도" and x.get("거래일", x["시간"][:10]) == today}
-    checked, no_data, near = 0, 0, []
-    s["last_prices"] = {}
+    ind, no_data = {}, 0          # 종목별 (지금 가격, 50일 평균, RSI) — 계좌끼리 같이 씀
+    today_d = pd.Timestamp.now(tz=m["tz"]).normalize().tz_localize(None)
     for sym in tickers:
         hist = daily[sym].dropna() if sym in daily else pd.Series(dtype=float)
         if len(hist) < r["ma"] or sym not in prices:
             no_data += 1
             continue
-        checked += 1
-        price = prices[sym]
-        s.setdefault("last_prices", {})[sym] = price
-        close = hist.copy()
-        today_d = pd.Timestamp.now(tz=m["tz"]).normalize().tz_localize(None)
+        price, close = prices[sym], hist.copy()
         if close.index[-1] >= today_d:
             close.iloc[-1] = price      # 오늘 봉이 있으면 지금 가격으로 바꾸고
         else:
             close.loc[today_d] = price  # 아직 없으면 오늘 봉을 새로 붙임
         ma, rv = indicators(close, r)
-        ma_v, rsi_v = ma.iloc[-1], rv.iloc[-1]
+        ind[sym] = (price, ma.iloc[-1], rv.iloc[-1])
+
+    notes = {}
+    for a, s in states.items():
+        notes[a] = decide(mk, a, s, ind, prices, names, no_data)
+        save_state(mk, s, a)
+    return notes[""]
+
+
+def decide(mk, acct, s, ind, prices, names, no_data):
+    """한 계좌의 사고팔기 판단."""
+    m, r = MARKETS[mk], RULES[mk]
+    today = market_day(mk)
+    sold_today = {x.get("코드", x["종목"]) for x in s["history"]
+                  if x["구분"] == "매도" and x.get("거래일", x["시간"][:10]) == today}
+    near = []
+    s["last_prices"] = {}
+    for sym, (price, ma_v, rsi_v) in ind.items():
+        s["last_prices"][sym] = price
         if sym in s["holdings"]:
             h = s["holdings"][sym]
             ex = exit_decision(price, h, ma_v, r)
             if ex:
                 why, n = ex
                 trade(mk, s, "매도", sym, n, price,
-                      f"{why} (산 가격 {money(m, h['entry'])} → {price / h['entry'] * 100 - 100:+.1f}%)")
+                      f"{why} (산 가격 {money(m, h['entry'])} → {price / h['entry'] * 100 - 100:+.1f}%)", acct=acct)
         elif sym not in sold_today and should_buy(price, ma_v, rsi_v, r):
             total = s["cash"] + sum(x["qty"] * prices.get(k, x["entry"]) for k, x in s["holdings"].items())
             qty = buy_qty(price, s["cash"], total, m["fee_buy"], r)
             if qty >= 1:
                 trade(mk, s, "매수", sym, qty, price, f"{r['ma']}일 평균 {money(m, ma_v)} 위 + RSI {rsi_v:.0f}",
-                      names.get(sym))
+                      names.get(sym), acct=acct)
+            else:   # 살 때가 왔는데 1주 값이 한 번에 쓸 수 있는 돈(또는 현금)보다 비쌈 — 하루 한 번만 기록
+                sk = s.setdefault("skipped", [])
+                if not any(x["코드"] == sym and x["시간"][:10] == kst_str()[:10] for x in sk):
+                    limit = min(s["cash"], total * r["max_weight"])
+                    sk.append({"시간": kst_str(), "종목": names.get(sym, short(m, sym)), "코드": sym,
+                               "가격": price, "쓸 수 있는 돈": limit})
+                    del sk[:-50]
         if sym not in s["holdings"] and pd.notna(ma_v) and price > ma_v and pd.notna(rsi_v):
             near.append((rsi_v, names.get(sym, short(m, sym))))      # 오르는 흐름인 종목 (RSI 낮을수록 살 때에 가까움)
+    total = s["cash"] + sum(x["qty"] * prices.get(k, x["entry"]) for k, x in s["holdings"].items())
+    s.setdefault("equity", {})[today] = round(total, 2)             # 날짜별 총자산 (비교 그래프용)
     near.sort()
-    s["last_note"] = (f"{checked}종목 확인 · 오르는 흐름 {len(near)}개 · 보유 {len(s['holdings'])}개"
+    s["last_note"] = (f"{len(ind)}종목 확인 · 오르는 흐름 {len(near)}개 · 보유 {len(s['holdings'])}개"
                       + (f" · 데이터 없음 {no_data}개" if no_data else "")
                       + (" · 살 때에 가까운 종목: " + ", ".join(f"{n} RSI {v:.0f}" for v, n in near[:3]) if near else ""))
-    save_state(mk, s)
     return s["last_note"]
 
 
@@ -461,7 +494,8 @@ def run_loop(mk, push=False, chain=False):
     if pd.Timestamp.now(tz=m["tz"]) >= end:
         print(mk, "오늘 운영 시간이 이미 끝남 — 종료"); return
 
-    n_hist, last_push = len(load_state(mk)["history"]), 0.0
+    n_trades = lambda: sum(len(load_state(mk, a)["history"]) for a in ACCOUNTS[mk])
+    n_hist, last_push = n_trades(), 0.0
     handoff = False
     while pd.Timestamp.now(tz=m["tz"]) < end:
         if pd.Timestamp.now(tz=m["tz"]) >= stop_at:
@@ -473,11 +507,11 @@ def run_loop(mk, push=False, chain=False):
             note = f"오류: {e!r}"
             log(mk, note)
         print(kst_str(), mk, note[:150])
-        s = load_state(mk)
-        traded = len(s["history"]) != n_hist
+        now_n = n_trades()
+        traded = now_n != n_hist
         if push and (traded or time.time() - last_push > 600):   # 매매가 있거나 10분마다 저장
-            git_push(f"자동매매 {mk}: " + (s["history"][-1]["구분"] + " " + s["history"][-1]["종목"] if traded else "확인 기록"))
-            n_hist, last_push = len(s["history"]), time.time()
+            git_push(f"자동매매 {mk}: " + ("매매" if traded else "확인 기록"))
+            n_hist, last_push = now_n, time.time()
         if note.startswith("휴장") and pd.Timestamp.now(tz=m["tz"]) > start + pd.Timedelta(minutes=45):
             print(mk, "휴장으로 판단 — 종료"); break
         time.sleep(60 - time.time() % 60 + 1)    # 다음 1분 정각까지
@@ -486,9 +520,10 @@ def run_loop(mk, push=False, chain=False):
         if push:
             git_push(f"자동매매 {mk}: 확인 기록 (다음 실행으로 이어짐)")
         return
-    s = load_state(mk)
-    s["last_note"] = f"오늘 운영 끝 ({kst_str()}) · " + (s.get("last_note") or "")
-    save_state(mk, s)
+    for a in ACCOUNTS[mk]:
+        s = load_state(mk, a)
+        s["last_note"] = f"오늘 운영 끝 ({kst_str()}) · " + (s.get("last_note") or "")
+        save_state(mk, s, a)
     if push:
         git_push(f"자동매매 {mk}: 오늘 운영 끝")
 
@@ -562,9 +597,9 @@ BENCH = {"KR": ("^KS11", "KOSPI"), "US": ("^GSPC", "S&P500")}
 def report(since=REPORT_FROM):
     """기간 동안의 결과를 정리해서 휴대폰으로 보내고 bot-data/report.json에 저장."""
     out, lines = {"since": since, "made": kst_str()}, []
-    for mk in ("KR", "US"):
-        m, s = MARKETS[mk], load_state(mk)
-        start = s.get("start_cash", RULES[mk]["start_cash"])
+    for mk, acct in [(mk, a) for mk in ("KR", "US") for a in ACCOUNTS[mk]]:
+        m, s = MARKETS[mk], load_state(mk, acct)
+        start = s.get("start_cash", start_cash(mk, acct))
         lp = s.get("last_prices", {})
         stock = sum(lp.get(t, h["entry"]) * h["qty"] for t, h in s.get("holdings", {}).items())
         total = s["cash"] + stock
@@ -581,11 +616,11 @@ def report(since=REPORT_FROM):
         except Exception as e:
             print("지수 조회 실패:", e)
         ret = (total / start - 1) * 100
-        out[mk] = {"total": total, "return_pct": ret, "buys": len(hist) - len(sells), "sells": len(sells),
+        out[mk + acct] = {"total": total, "return_pct": ret, "buys": len(hist) - len(sells), "sells": len(sells),
                    "wins": wins, "realized": realized, "holdings": len(s.get("holdings", {})),
                    "bench": BENCH[mk][1], "bench_pct": bench}
         b = f" · 같은 기간 {BENCH[mk][1]} {bench:+.1f}%" if bench is not None else ""
-        lines.append(f"{m['label']}: {money(m, total, 0)} ({ret:+.1f}%){b}\n"
+        lines.append(f"{m['label']}{' ' + ACCOUNT_LABEL[acct] if acct else ''}: {money(m, total, 0)} ({ret:+.1f}%){b}\n"
                      f"  산 {len(hist) - len(sells)}번 · 판 {len(sells)}번"
                      + (f" (이긴 비율 {wins / len(sells) * 100:.0f}%, 실현손익 {money(m, realized, 0)})" if sells else "")
                      + f" · 지금 {len(s.get('holdings', {}))}종목 보유")

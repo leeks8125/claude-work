@@ -200,3 +200,8 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
 ### KR account reset again (2026-12-14 12:04 KST)
 - Owner: "금액 초기화 후 오늘부터 다시 시작". Cancelled both KR runs (the old-style run and its pending relay run), reset `bot_portfolio_kr.json` to ₩10,000,000 with no holdings (this dropped the 한진칼 10주 bought at 11:59), pushed, then dispatched a new KR relay run. The US account was left alone: it had never traded, and its relay run was already waiting for the open, so touching its file would conflict.
 - One-month report moved to REPORT_FROM 2026-12-14, cron 2027-01-14 10:00 KST.
+
+### ₩1,000,000 comparison account (2026-12-14)
+- Owner asked to run the same bot with ₩100만 and compare. `ACCOUNTS = {"KR": {"": None, "_1m": 1_000_000}, "US": {"": None}}`: every check loads each account (`bot_portfolio_kr_1m.json`), computes prices and indicators once, and runs `decide()` per account. Trades in the extra account are logged and notified with a "[100만원 계좌]" tag. Each state now keeps `equity` (date → total, for the chart) and `skipped` (buy signals that could not afford even 1 share, once per stock per day, last 50). `rules_text`, `new_state`, `load_state`, `save_state`, `state_file`, and `trade` take `acct=""`. `report()` lists every account.
+- Page: `stock-bot/compare.html` shows a side-by-side table, a daily return chart (purple #6b4fb8 / teal #0f8f78; dark #9a82ea / #2fae96; validated with the dataviz palette checker), the "couldn't afford" list, and recent trades. Linked from the stock-bot footer and the root index.
+- Why they differ: at 20% per buy, the ₩100만 account can spend about ₩20만 per stock, so stocks priced above that (SK하이닉스, 효성중공업 …) are skipped.
