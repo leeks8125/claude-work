@@ -421,11 +421,35 @@ def git_push(msg):
     print("push 실패")
 
 
-def run_loop(mk, push=False):
+def next_session(mk, now):
+    """지금이 장중이면 오늘 장, 아니면 다음 평일 장의 (시작, 끝)."""
+    for k in range(8):
+        start, end = window(mk, now + pd.Timedelta(days=k))
+        if start.weekday() < 5 and now < end:
+            return start, end
+    raise RuntimeError("다음 장을 못 찾음")
+
+
+def run_loop(mk, push=False, chain=False):
+    """chain=True: 이어달리기 모드. 장 밖이면 다음 장 시작까지(최대 MAX_RUN_MIN분) 기다렸다가 매매하고,
+    끝나면 워크플로가 다음 실행을 예약한다. (2026-12: GitHub 예약 실행이 몇 시간씩 늦거나 빠져서 도입)"""
     m = MARKETS[mk]
     now = pd.Timestamp.now(tz=m["tz"])
-    start, end = window(mk, now)
     stop_at = now + pd.Timedelta(minutes=MAX_RUN_MIN)   # 이 실행이 멈출 시각 (그 뒤는 다음 실행이 이어받음)
+    if chain:
+        start, end = next_session(mk, now)
+        if now < start:
+            wait = (start - now).total_seconds() - 120          # 장 시작 2분 전에 깨어남
+            if now + pd.Timedelta(seconds=wait) >= stop_at:
+                print(mk, f"다음 장({start:%m-%d %H:%M})까지 {wait / 3600:.1f}시간 — {MAX_RUN_MIN}분 기다리고 다음 실행에 넘김")
+                time.sleep(max(0, (stop_at - now).total_seconds()))
+                return
+            print(mk, f"다음 장({start:%m-%d %H:%M})까지 {wait / 60:.0f}분 기다림")
+            time.sleep(max(0, wait))
+            load_universe(mk)
+            time.sleep(max(0, (start - pd.Timestamp.now(tz=m["tz"])).total_seconds()))
+    start, end = window(mk, pd.Timestamp.now(tz=m["tz"]))
+    now = pd.Timestamp.now(tz=m["tz"])
     if now.weekday() >= 5:
         print(mk, "주말 — 종료"); return
     if now < start:
@@ -590,7 +614,7 @@ if __name__ == "__main__":
         notify("🤖 자동매매 봇 알림 시험", "이 알림이 보이면 설정 완료! 봇이 사고팔 때 이렇게 알려드려요.", ["white_check_mark"])
     elif "--loop" in args:
         for mk in markets:
-            run_loop(mk, push="--push" in args)
+            run_loop(mk, push="--push" in args, chain="--chain" in args)
     else:
         for mk in markets:
             try:

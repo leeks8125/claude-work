@@ -1,18 +1,14 @@
 # 주식 모의투자 자동매매 봇 (stock-sim/bot.py)
-# 장 시작 조금 전에 시작해서, 정규장 끝까지 1분마다 확인하고 기록을 저장한다.
-# GitHub 예약은 몇 분 늦게 시작될 수 있어서 15분 일찍 예약하고, 봇이 장 시작까지 기다린다.
-# 실행 한 번은 최대 6시간이라 (정규장은 6시간 30분) 장중 매시 '예비 실행'을 예약해 둔다.
-# 2026-12-09 밤 미장 예약이 GitHub에서 아예 안 와서 추가함. 예비 실행은 같은 시장 실행이 돌고 있으면 대기열에서 기다리고
-# (대기는 하나만 남고 나머지는 자동 취소), 앞 실행이 끝나면 이어받거나 장이 끝났으면 바로 종료한다 (concurrency).
+# 이어달리기 방식 (2026-12-14): 실행 하나가 끝나면 마지막 단계에서 같은 시장의 다음 실행을 스스로 예약한다.
+# 장 밖이면 봇이 다음 장 시작까지 기다리고(한 번에 최대 330분), 장중이면 1분마다 확인하다 장이 끝나거나 330분이 되면 넘긴다.
+# GitHub 예약(cron)은 몇 시간씩 늦거나 빠져서(12/9~12/12 미장 0번, 국장 대부분 누락) 끊겼을 때 다시 살리는 용도로만 남긴다.
+# 같은 시장은 동시에 하나만 돌고, 대기는 하나만 남는다 (concurrency) — 그래서 이어달리기가 두 줄로 불어나지 않는다.
 name: 주식 자동매매 봇
 
 on:
-  schedule:
-    - cron: '45 23 * * 0-4'   # 국장: 한국 시간 평일 08:45 (09:00 개장)
-    - cron: '5 0-6 * * 1-5'   # 국장 예비: 장중 매시 05분 (GitHub 예약이 빠지거나 늦어도 이어받음, 6시간 한도 이어받기도 겸함)
-    - cron: '15 13 * * 1-5'   # 미장 서머타임 기간: 뉴욕 09:15 (09:30 개장)
-    - cron: '15 14 * * 1-5'   # 미장 평소: 뉴욕 09:15 (09:30 개장) — 맞지 않는 쪽은 봇이 바로 종료
-    - cron: '35 13-20 * * 1-5' # 미장 예비: 장중 매시 35분 (위와 같은 이유)
+  schedule:   # 끊겼을 때 다시 살리는 예비용
+    - cron: '45 23 * * 0-4'   # 국장: 한국 시간 평일 08:45
+    - cron: '15 13 * * 1-5'   # 미장: 한국 시간 밤 10:15
   workflow_dispatch:
     inputs:
       market:
@@ -28,15 +24,16 @@ on:
 
 permissions:
   contents: write   # 봇 기록(stock-sim/bot-data)을 저장하기 위해
+  actions: write    # 다음 실행을 스스로 예약하기 위해 (이어달리기)
 
 jobs:
   bot:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     env:
-      MARKET: ${{ inputs.market || ((github.event.schedule == '45 23 * * 0-4' || github.event.schedule == '5 0-6 * * 1-5') && 'KR' || 'US') }}
+      MARKET: ${{ inputs.market || (github.event.schedule == '45 23 * * 0-4' && 'KR' || 'US') }}
     concurrency:
-      group: stock-bot-${{ inputs.market || ((github.event.schedule == '45 23 * * 0-4' || github.event.schedule == '5 0-6 * * 1-5') && 'KR' || 'US') }}
+      group: stock-bot-${{ inputs.market || (github.event.schedule == '45 23 * * 0-4' && 'KR' || 'US') }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
@@ -49,11 +46,23 @@ jobs:
         run: |
           git config user.name "stock-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-      - name: 봇 실행 (정규장 동안 1분마다)
+      - name: 시작 시각 기록
+        run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
+      - name: 봇 실행 (정규장 동안 1분마다, 장 밖이면 다음 장까지 대기)
         working-directory: stock-sim
         env:
           PYTHONUNBUFFERED: '1'
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}   # 매매 알림 채널 (GitHub 비밀값)
         run: |
           if [ "${{ inputs.test_notify }}" = "true" ]; then python bot.py --test-notify; exit 0; fi
-          python bot.py --loop --market "$MARKET" --push
+          python bot.py --loop --chain --market "$MARKET" --push
+      - name: 다음 실행 예약 (이어달리기)
+        if: always() && inputs.test_notify != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 오류로 금방 끝났을 때 실행이 폭주하지 않도록, 실행 하나는 최소 10분은 채운다
+          left=$(( STARTED + 600 - $(date +%s) ))
+          if [ "$left" -gt 0 ]; then echo "너무 빨리 끝나서 ${left}초 기다림"; sleep "$left"; fi
+          gh workflow run stock-bot.yml --repo "$GITHUB_REPOSITORY" --ref main -f market="$MARKET"
+          echo "다음 $MARKET 실행 예약함"
