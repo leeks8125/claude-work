@@ -55,7 +55,14 @@ KST = "Asia/Seoul"
 # 2026-12-14 주인 요청: 국장을 100만원으로 했을 때와 비교 (한 번에 20만원까지라 비싼 종목은 못 삼)
 ACCOUNTS = {"KR": {"": None, "_1m": 1_000_000.0, "_100m": 100_000_000.0},          # 1억: 2026-12-14 추가
             "US": {"": None, "_1k": 1_000.0, "_100k": 100_000.0}}                    # 미장도 같은 10배 차이 (12-14)
-ACCOUNT_LABEL = {"": "", "_1m": "100만원 계좌", "_100m": "1억 계좌", "_1k": "$1,000 계좌", "_100k": "$100,000 계좌"}
+ACCOUNT_LABEL = {"": "", "_1m": "100만원 계좌", "_100m": "1억 계좌", "_1k": "$1,000 계좌", "_100k": "$100,000 계좌",
+                 "_scalp": "단타 계좌"}
+for _a in ACCOUNTS.values():   # 단타 계좌 (2026-12-16): 같은 시세로 돌지만 규칙은 SCALP(1분봉, 당일 정리)
+    _a["_scalp"] = None
+
+
+def is_scalp(acct):
+    return acct == "_scalp"
 
 
 def start_cash(mk, acct=""):
@@ -167,6 +174,17 @@ def load_universe(mk):
 
 def rules_text(mk, acct=""):
     m, r = MARKETS[mk], RULES[mk]
+    if is_scalp(acct):
+        p = SCALP
+        return [
+            f"단타 (1분봉, 그날 사서 그날 다 팖) — 종목은 기본 봇과 같은 금일 거래대금 상위 {r['top_n']}개",
+            f"자금: 전용 가상 계좌 {money(m, start_cash(mk, acct), 0)}, 한 번 살 때 최대 총 계좌금액의 {p['max_weight']*100:.0f}%",
+            f"살 때: 1분봉 RSI({p['rsi_n']})가 {p['rsi_buy']} 아래로 눌렸다가 다시 위로 올라옴 + 가격이 오늘 평균 체결가(VWAP) 이상 "
+            f"· 장 시작 {p['skip_open_min']}분 뒤부터 마감 {p['no_entry_min']}분 전까지만 · 같은 종목은 하루 {p['max_buys']}번까지",
+            f"팔 때: +{p['take_profit']*100:g}% 익절 / -{p['stop_loss']*100:g}% 손절 / 마감 {p['flat_min']}분 전에 남은 것 전부 정리",
+            f"확인: {m['bot_window_text']}, 1분마다 · {m['fee_text']}"
+            + (" · 야후 국장 1분봉은 약 20분 늦게 들어옴" if mk == "KR" else ""),
+        ]
     return [
         f"종목: 금일 거래대금 상위 {r['top_n']}개 (시가총액 {r['min_cap_text']} 이상, {'ETF·우선주 제외' if mk == 'KR' else '1배 주식형 ETF 30개 포함 · 레버리지·인버스 제외'}, 장중 {UNIVERSE_REFRESH_MIN}분마다 갱신 · 장 시작 직후는 전날 순위) "
         f"+ 이미 들고 있는 종목",
@@ -257,6 +275,59 @@ def scalp_exit(price, entry, p=SCALP):
     return None
 
 
+def scalp_decide(mk, s, bars, prices, names, now_wall, p=SCALP):
+    """단타 계좌 한 번 판단. now_wall: 지금 시각(거래소 시간). 매수 가능 시간은 마지막 1분봉 시각으로 봄(국장은 ~20분 늦음)."""
+    m = MARKETS[mk]
+    today = market_day(mk)
+    start, end = window(mk, now_wall)
+    acct = "_scalp"
+    closes, vols = bars.get("Close"), bars.get("Volume")
+    flat = now_wall >= end - pd.Timedelta(minutes=p["flat_min"])
+    for sym, h in list(s["holdings"].items()):
+        price = prices.get(sym)
+        if flat or h.get("day") != today:     # 마감 직전이거나, 전날 못 판 것 → 무조건 정리 (가격 없으면 산 가격으로)
+            why = "장 마감 전 정리" if h.get("day") == today else "전날 못 판 것 정리"
+            px = price if price is not None else h["entry"]
+            trade(mk, s, "매도", sym, h["qty"], px, f"{why} (산 가격 {money(m, h['entry'])} → {px / h['entry'] * 100 - 100:+.1f}%)", acct=acct)
+        elif price is not None:
+            ex = scalp_exit(price, h["entry"], p)
+            if ex:
+                trade(mk, s, "매도", sym, h["qty"], price,
+                      f"{ex} (산 가격 {money(m, h['entry'])} → {price / h['entry'] * 100 - 100:+.1f}%)", acct=acct)
+    near = []
+    if not flat and closes is not None and len(closes):
+        last_bar = closes.index[-1]
+        if start + pd.Timedelta(minutes=p["skip_open_min"]) <= last_bar <= end - pd.Timedelta(minutes=p["no_entry_min"]):
+            buys = {}
+            for x in s["history"]:
+                if x["구분"] == "매수" and x.get("거래일", x["시간"][:10]) == today:
+                    buys[x["코드"]] = buys.get(x["코드"], 0) + 1
+            for sym in closes.columns:
+                c = closes[sym].dropna()
+                if sym in s["holdings"] or not len(c) or last_bar - c.index[-1] > pd.Timedelta(minutes=2):
+                    continue   # 들고 있거나, 최근 2분 안에 거래가 없는 종목
+                ok, r_now, vwap = scalp_signal(c, vols[sym] if sym in vols else c * 0, p)
+                if pd.notna(r_now):
+                    near.append((r_now, names.get(sym, short(m, sym))))
+                if not ok or buys.get(sym, 0) >= p["max_buys"]:
+                    continue
+                price = float(c.iloc[-1])
+                total = s["cash"] + sum(x["qty"] * prices.get(k, x["entry"]) for k, x in s["holdings"].items())
+                qty = buy_qty(price, s["cash"], total, m["fee_buy"], p)
+                if qty >= 1:
+                    trade(mk, s, "매수", sym, qty, price, f"1분봉 RSI {r_now:.0f} 반등 + 오늘 평균 체결가 {money(m, vwap)} 위",
+                          names.get(sym), acct=acct)
+                    s["holdings"][sym]["day"] = today
+    total = s["cash"] + sum(x["qty"] * prices.get(k, x["entry"]) for k, x in s["holdings"].items())
+    s.setdefault("equity", {})[today] = round(total, 2)
+    n_today = sum(1 for x in s["history"] if x.get("거래일", x["시간"][:10]) == today)
+    near.sort()
+    s["last_note"] = (f"단타 · 보유 {len(s['holdings'])}개 · 오늘 매매 {n_today}건"
+                      + (" · 마감 전 정리 시간" if flat else "")
+                      + (" · 1분봉 RSI 낮은 종목: " + ", ".join(f"{n} {v:.0f}" for v, n in near[:3]) if near else ""))
+    return s["last_note"]
+
+
 def should_buy(price, ma, rsi_v, r):
     return pd.notna(ma) and pd.notna(rsi_v) and price > ma and rsi_v < r["rsi_buy"]
 
@@ -281,6 +352,9 @@ def save_state(mk, s, acct=""):
     s["account"] = acct
     s["take_profit"], s["stop_loss"] = RULES[mk]["take_profit"], RULES[mk]["stop_loss"]
     s["half_profit"] = RULES[mk]["half_profit"]
+    if is_scalp(acct):
+        s["take_profit"], s["stop_loss"], s["half_profit"] = SCALP["take_profit"], SCALP["stop_loss"], None
+        s["strategy"] = "scalp"
     s["market"] = mk
     f = state_file(mk, acct)
     f.parent.mkdir(exist_ok=True)
@@ -332,13 +406,19 @@ def daily_closes(mk, tickers):
 def live_prices(mk, tickers):
     """1분봉으로 지금 가격과 '장이 실제로 열려 있는지(데이터가 최근인지)'를 한 번에 확인."""
     m = MARKETS[mk]
-    i = yf.download(tickers, period="1d", interval="1m", progress=False, auto_adjust=True)["Close"]
+    d = yf.download(tickers, period="1d", interval="1m", progress=False, auto_adjust=True)
+    i = d["Close"]
+    if isinstance(i, pd.Series):
+        i = i.to_frame(tickers[0])
     if i.empty:
-        return {}, False
+        return {}, False, {}
+    vol = d["Volume"]
+    vol = vol.to_frame(tickers[0]) if isinstance(vol, pd.Series) else vol
+    bars = {"Close": i, "Volume": vol}       # 오늘 1분봉 — 단타 계좌가 씀
     last = i.index[-1]
     fresh = (pd.Timestamp.now(tz=last.tz) - last) < pd.Timedelta(minutes=m["probe_lag_min"])
     prices = {t: float(v) for t, v in i.ffill().iloc[-1].items() if pd.notna(v)}
-    return prices, fresh
+    return prices, fresh, bars
 
 
 # ---------- 실전 (가상 계좌) ----------
@@ -370,6 +450,8 @@ def trade(mk, s, kind, sym, qty, price, reason, name=None, acct=""):
                          "수량": qty, "단가": price, "금액": amount, "실현손익": profit, "이유": reason})
     log(mk, f"{tag}{kind} {name} {qty}주 @ {money(m, price)} — {reason}"
         + (f" (손익 {money(m, profit)})" if profit is not None else ""))
+    if is_scalp(acct):   # 단타는 하루에도 여러 번 사고팔아서 건마다 알리지 않음 — 장 마감 요약에 같이 나옴
+        return
     notify(f"{'🔴 매수' if kind == '매수' else '🔵 매도'} {name} ({m['label']}{' · ' + ACCOUNT_LABEL[acct] if acct else ''})",
            f"{qty}주 @ {money(m, price)} · 금액 {money(m, amount)}"
            + (f"\n실현손익 {money(m, profit)}" if profit is not None else "") + f"\n{reason}",
@@ -398,7 +480,7 @@ def check_once(mk, force=False):
     names = {u["sym"]: u["name"] for u in uni}
     held = [k for s in states.values() for k in s["holdings"]]
     tickers = list(dict.fromkeys([u["sym"] for u in uni] + held))   # 거래대금 순 + 보유 종목
-    prices, fresh = live_prices(mk, tickers)
+    prices, fresh, bars = live_prices(mk, tickers)
     if not force and not fresh:
         return finish("휴장 또는 시세 없음 — 매매 안 함")
     daily = daily_closes(mk, tickers)
@@ -420,7 +502,10 @@ def check_once(mk, force=False):
 
     notes = {}
     for a, s in states.items():
-        notes[a] = decide(mk, a, s, ind, prices, names, no_data)
+        if is_scalp(a):
+            notes[a] = scalp_decide(mk, s, bars, prices, names, pd.Timestamp.now(tz=m["tz"]))
+        else:
+            notes[a] = decide(mk, a, s, ind, prices, names, no_data)
         save_state(mk, s, a)
     return notes[""]
 
@@ -590,6 +675,7 @@ def close_summary(mk, test=False):
         n = sum(1 for x in s["history"] if x.get("거래일", x["시간"][:10]) == today)
         label = money(m, start, 0).replace("₩10,000,000", "1000만원").replace("₩1,000,000", "100만원") \
                                   .replace("₩100,000,000", "1억")
+        label = ("단타 " if is_scalp(a) else "") + label
         rows.append(f"{label}: {money(m, total)} ({total / start * 100 - 100:+.2f}%) · "
                     f"오늘 {total / prev * 100 - 100:+.2f}% · 매매 {n}건 · 보유 {len(s['holdings'])}")
     notify(("[시험] " if test else "") + f"📒 {name} 장 마감 ({today})", "\n".join(rows), ["memo"])
