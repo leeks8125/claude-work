@@ -267,6 +267,25 @@ def scalp_signal(close, vol, p=SCALP):
     return ok, float(now), vwap
 
 
+def scalp_signal_table(cd, vd, p=SCALP):
+    """하루치 1분봉 전체에 대해 scalp_signal을 한 번에 계산 (백테스트 속도용). {종목: {시각: (살까?, RSI, VWAP)}}"""
+    out = {}
+    for sym in cd.columns:
+        c = cd[sym].dropna()
+        v = vd[sym].reindex(c.index).fillna(0) if sym in vd else c * 0
+        r = rsi(c, p["rsi_n"]) if len(c) > 1 else c * float("nan")
+        vs = v.cumsum()
+        vwap = (c * v).cumsum() / vs.where(vs > 0)
+        prev = r.shift()
+        enough = pd.Series(range(1, len(c) + 1), index=c.index) >= p["rsi_n"] + 1
+        valid = enough & (vs > 0)
+        ok = valid & prev.notna() & r.notna() & (prev < p["rsi_buy"]) & (r >= p["rsi_buy"]) & (c >= vwap)
+        nan = float("nan")
+        out[sym] = {ts: (bool(o), float(rv) if va else nan, float(w) if va else nan)
+                    for ts, o, rv, w, va in zip(c.index, ok, r, vwap, valid)}
+    return out
+
+
 def scalp_exit(price, entry, p=SCALP):
     if price >= entry * (1 + p["take_profit"]):
         return f"익절 +{p['take_profit'] * 100:g}%"
@@ -278,7 +297,7 @@ def scalp_exit(price, entry, p=SCALP):
 def scalp_decide(mk, s, bars, prices, names, now_wall, p=SCALP):
     """단타 계좌 한 번 판단. now_wall: 지금 시각(거래소 시간). 매수 가능 시간은 마지막 1분봉 시각으로 봄(국장은 ~20분 늦음)."""
     m = MARKETS[mk]
-    today = market_day(mk)
+    today = now_wall.strftime("%Y-%m-%d")     # 거래소 기준 날짜 (= market_day, 백테스트에선 그날)
     start, end = window(mk, now_wall)
     acct = "_scalp"
     closes, vols = bars.get("Close"), bars.get("Volume")
@@ -802,6 +821,52 @@ def backtest(mk, years=5, r=None, tickers=None):
     return equity, bh, pd.DataFrame(trades)
 
 
+def scalp_backtest(mk, days=7, tickers=None, p=None, data=None):
+    """단타 백테스트 — 최근 days일 1분봉(야후 한도 7일)에 실제와 같은 scalp_decide를 1분씩 다시 돌림.
+    주의: 종목은 '오늘' 거래대금 상위 목록. 체결은 그 분의 종가로 바로 된다고 봄(실제보다 좋게 나올 수 있음)."""
+    global log, market_day, kst_str, scalp_signal
+    m, p = MARKETS[mk], p or SCALP
+    tickers = tickers or [u["sym"] for u in load_universe(mk)]
+    d = data if data is not None else yf.download(tickers, period=f"{days}d", interval="1m", progress=False, auto_adjust=True)
+    closes, vols = d["Close"].tz_convert(m["tz"]), d["Volume"].tz_convert(m["tz"])
+    real = (log, market_day, kst_str, scalp_signal)
+    table = {}
+    scalp_signal = lambda c, v, p_: table[c.name][c.index[-1]]   # 미리 계산한 값 (실제와 같음 — 테스트로 확인)
+    clock = {"now": None}
+    log = lambda *a, **k: None
+    market_day = lambda _mk: clock["now"].strftime("%Y-%m-%d")
+    kst_str = lambda: clock["now"].tz_convert(KST).strftime("%Y-%m-%d %H:%M")
+    s = {"cash": start_cash(mk), "holdings": {}, "history": []}
+    daily = []
+    try:
+        for day, cd in closes.groupby(closes.index.date):
+            vd = vols.loc[cd.index]
+            table.clear(); table.update(scalp_signal_table(cd, vd, p))
+            start, end = window(mk, cd.index[0])
+            ts = list(cd.index[cd.index < end])
+            ts.append(end - pd.Timedelta(minutes=p["flat_min"] - 1))   # 마감 정리 시각을 꼭 한 번 지나가게
+            before = s["cash"] + sum(h["qty"] * h["entry"] for h in s["holdings"].values())
+            for now in ts:
+                clock["now"] = now
+                upto = cd.loc[:now]
+                prices = {k: float(v) for k, v in upto.ffill().iloc[-1].items() if pd.notna(v)}
+                scalp_decide(mk, s, {"Close": upto, "Volume": vd.loc[:now]}, prices, {}, now, p)
+            after = s["cash"] + sum(h["qty"] * h["entry"] for h in s["holdings"].values())
+            daily.append((str(day), round((after / before - 1) * 100, 2)))
+    finally:
+        log, market_day, kst_str, scalp_signal = real
+    sells = [x for x in s["history"] if x["구분"] == "매도"]
+    fees = sum(abs(x["금액"] - x["수량"] * x["단가"]) for x in s["history"])
+    by_reason = {}
+    for x in sells:
+        k = x["이유"].split(" (")[0]
+        by_reason[k] = by_reason.get(k, 0) + 1
+    end_total = s["cash"] + sum(h["qty"] * h["entry"] for h in s["holdings"].values())
+    return {"return_pct": round((end_total / start_cash(mk) - 1) * 100, 2), "trades": len(sells),
+            "win_rate": round(sum(1 for x in sells if x["실현손익"] > 0) / len(sells) * 100) if sells else None,
+            "fees": round(fees, 2), "by_reason": by_reason, "days": daily}
+
+
 def summary(eq, start):
     yrs = (eq.index[-1] - eq.index[0]).days / 365.25
     return {"최종 금액": eq.iloc[-1], "총 수익률(%)": (eq.iloc[-1] / start - 1) * 100,
@@ -863,6 +928,9 @@ if __name__ == "__main__":
             print("  똑같이 사서 들고 있기:", {k: round(float(v), 1) for k, v in summary(bh, start).items()})
             if len(tr):
                 print(f"  매매 {len(tr)}번, 승률 {(tr['수익률(%)'] > 0).mean() * 100:.0f}%", tr["이유"].value_counts().to_dict())
+    elif "--scalp-backtest" in args:
+        for mk in markets:
+            print(f"[{mk} 단타]", scalp_backtest(mk))
     elif "--report" in args:
         report()
     elif "--test-notify" in args:

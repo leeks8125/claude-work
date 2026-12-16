@@ -153,6 +153,23 @@ def test_scalp_not_in_swing():
     assert sum(1 for k, a in called if k == "swing") == len(bot.ACCOUNTS["KR"]) - 1
 
 
+
+def test_signal_table_matches_live():
+    """백테스트용 미리 계산한 신호가 실제 매매의 scalp_signal과 분마다 똑같아야 함."""
+    c, v = dip_then_up()
+    c2 = c.copy(); c2.iloc[::7] = float("nan")       # 거래 없는 분이 섞인 종목
+    cd = pd.DataFrame({"A": c, "B": c2}); vd = pd.DataFrame({"A": v, "B": v})
+    tab = bot.scalp_signal_table(cd, vd, bot.SCALP)
+    for sym in "AB":
+        for k in range(3, len(c)):
+            cc = cd[sym].iloc[:k + 1].dropna()
+            if cc.index[-1] != cd.index[k]:
+                continue
+            ok, r, w = bot.scalp_signal(cc, vd[sym].iloc[:k + 1], bot.SCALP)
+            ok2, r2, w2 = tab[sym][cd.index[k]]
+            assert ok == ok2 and (pd.isna(r) and pd.isna(r2) or abs(r - r2) < 1e-9), (sym, k, ok, ok2, r, r2)
+
+
 if __name__ == "__main__":
     tests = [(k, v) for k, v in dict(globals()).items() if k.startswith("test_") and callable(v)]
     bad = 0
