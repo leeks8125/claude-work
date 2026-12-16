@@ -343,7 +343,7 @@ def scalp_decide(mk, s, bars, prices, names, now_wall, p=SCALP):
     near.sort()
     s["last_note"] = (f"단타 · 보유 {len(s['holdings'])}개 · 오늘 매매 {n_today}건"
                       + (" · 마감 전 정리 시간" if flat else "")
-                      + (" · 1분봉 RSI 낮은 종목: " + ", ".join(f"{n} {v:.0f}" for v, n in near[:3]) if near else ""))
+                      + (" · 1분봉 RSI 낮은 종목: " + ", ".join(f"{n} RSI {v:.0f}" for v, n in near[:3]) if near else ""))
     return s["last_note"]
 
 

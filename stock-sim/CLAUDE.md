@@ -214,3 +214,12 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
 - Needs `GH_TOKEN` in the bot step env and `run-name: 주식 자동매매 봇 (KR|US)` so runs are identifiable by market.
 - Limitation: if both bots die at once nobody watches — the backup crons are the last resort.
 - **Close summary** (`close_summary`): at the normal end of a session (not handoff), one ntfy message per market with every account's total, return since start, today's change (vs previous `equity` day), today's trade count, holdings. On a holiday it sends "오늘 휴장" instead.
+
+## 단타 (scalp) account — 1-minute bars (2026-12-16)
+- Extra account `_scalp` per market (KR ₩10,000,000 → `bot_portfolio_kr_scalp.json`, US $10,000 → `bot_portfolio_scalp.json`), runs in the same relay run and reuses the 1m bars `live_prices` already downloads (`check_once` routes `_scalp` to `scalp_decide`, others to the swing `decide`).
+- Rules (`SCALP` in bot.py): buy when 1m RSI(14) crosses up through 30 and price ≥ today's VWAP; entries only from open+5min to close−30min (by last bar time); ≤20% per buy; max 2 buys per stock per day. Sell +2% / −1%, everything at close−10min; anything left from a previous day is sold immediately.
+- No per-trade ntfy for scalp (too many); it appears in the close summary as "단타 …".
+- **KR Yahoo 1m bars arrive ~20 min late** → KR scalp trades on delayed prices. Real-time needs the KIS API.
+- Status page: second tab group 기본/단타 (`?m=KR&s=scalp`). The compare page does not include scalp (it compares start amounts).
+- Tests: `python test_scalp.py` (no network, 14 tests). Backtest: `python bot.py --scalp-backtest --market KR` (~75s per market, last 7 days of 1m bars; fills at that minute's close, today's universe → optimistic).
+- Backtest 2026-12-07..16 (7 trading days), 2%/1%: KR +0.17% (183 sells, win 44%, fees ₩553k ≈ 5.5% of capital), US −9.22% (104 sells, win 22%, fees $685). Variants (info only, not adopted): KR 1.5/1 −0.6%, 3/1.5 +4.3%, 4/2 +11.4%; US 1.5/1 −10.1%, 3/1.5 −7.5%, 4/2 −5.6%. Fees dominate; US fees are 0.25%/side.

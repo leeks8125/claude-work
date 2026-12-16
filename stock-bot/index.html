@@ -46,6 +46,7 @@
   .live { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line); flex: none; }
   .dot.on { background: var(--live); box-shadow: 0 0 0 4px color-mix(in srgb, var(--live) 22%, transparent); }
+  .segs { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
   .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 999px; padding: 3px; flex: none; }
   .seg button {
     border: 0; background: none; color: var(--muted); font: 600 14px/1 inherit; font-family: inherit;
@@ -128,9 +129,15 @@
 <div class="wrap">
   <div class="top">
     <div class="live" id="live"><span class="dot"></span><span>불러오는 중</span></div>
-    <div class="seg" role="tablist" aria-label="시장">
-      <button role="tab" data-mk="KR" aria-selected="true">국장</button>
-      <button role="tab" data-mk="US" aria-selected="false">미장</button>
+    <div class="segs">
+      <div class="seg" role="tablist" aria-label="시장">
+        <button role="tab" data-mk="KR" aria-selected="true">국장</button>
+        <button role="tab" data-mk="US" aria-selected="false">미장</button>
+      </div>
+      <div class="seg" role="tablist" aria-label="매매 방식">
+        <button role="tab" data-st="" aria-selected="true">기본</button>
+        <button role="tab" data-st="scalp" aria-selected="false">단타</button>
+      </div>
     </div>
   </div>
   <main id="view"><h1>봇 기록을 불러오는 중이에요.</h1></main>
@@ -140,10 +147,13 @@
   </footer>
 </div>
 <script>
-const FILES = { KR: "bot_portfolio_kr.json", US: "bot_portfolio.json" };
+const FILES = { KR: "bot_portfolio_kr.json", US: "bot_portfolio.json",
+                KRscalp: "bot_portfolio_kr_scalp.json", USscalp: "bot_portfolio_scalp.json" };  // 단타: 2026-12-16
 const CUR = { KR: { sym: "₩", dec: 0 }, US: { sym: "$", dec: 2 } };
 const RSI_BUY = 30, RSI_TOP = 60;   // 레일: 30(매수선) ~ 60
-let market = new URLSearchParams(location.search).get("m") === "US" ? "US" : "KR";
+const qs = new URLSearchParams(location.search);
+let market = qs.get("m") === "US" ? "US" : "KR";
+let style = qs.get("s") === "scalp" ? "scalp" : "";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function money(mk, v, dec) {
@@ -155,10 +165,11 @@ const pct = v => (v >= 0 ? "+" : "") + v.toFixed(2) + "%";
 const cls = v => v > 0 ? "up" : v < 0 ? "down" : "";
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-async function load(mk) {
+async function load(mk, st = style) {
   // GitHub Pages(이 사이트)에 올라간 파일을 먼저, 안 되면 GitHub 원본을 읽음
-  const urls = ["../stock-sim/bot-data/" + FILES[mk],
-                "https://raw.githubusercontent.com/leeks8125/claude-work/main/stock-sim/bot-data/" + FILES[mk]];
+  const f = FILES[mk + st];
+  const urls = ["../stock-sim/bot-data/" + f,
+                "https://raw.githubusercontent.com/leeks8125/claude-work/main/stock-sim/bot-data/" + f];
   for (const u of urls) {
     try {
       const r = await fetch(u + "?t=" + Date.now(), { cache: "no-store" });
@@ -178,6 +189,7 @@ function render(mk, s) {
   const start = s.start_cash, lp = s.last_prices || {}, tp = s.take_profit ?? .12, sl = s.stop_loss ?? .04;
   const nameOf = sym => (s.names || {})[sym] || ((s.history || []).find(x => x["코드"] === sym) || {})["종목"] || sym.replace(/\.(KS|KQ)$/, "");
   const note = s.last_note || "";
+  const scalp = s.strategy === "scalp";
   const active = s.last_check && (Date.now() - new Date(s.last_check.replace(" ", "T") + ":00+09:00")) < 20 * 60 * 1000
                  && !/^(오늘 운영 끝|운영 시간 아님|휴장)/.test(note);
 
@@ -233,7 +245,7 @@ function render(mk, s) {
     return { x, amt, buy, bal };
   }).reverse();
   const book = `<div class="book">
-      <div class="book-title"><b>${mk === "KR" ? "국장" : "미장"} 가상 계좌 통장</b><span>${esc((s.created || "").slice(0, 10))} 개설 · 시작 ${money(mk, start, 0)}</span></div>
+      <div class="book-title"><b>${mk === "KR" ? "국장" : "미장"}${scalp ? " 단타" : ""} 가상 계좌 통장</b><span>${esc((s.created || "").slice(0, 10))} 개설 · 시작 ${money(mk, start, 0)}</span></div>
       ${lines.length ? `<div class="scroll"><table>
         <tr><th>날짜</th><th>적요</th><th>거래금액</th><th>잔액</th></tr>
         ${lines.map(({ x, amt, buy, bal }) => `<tr>
@@ -254,7 +266,8 @@ function render(mk, s) {
     </p>
     <section>
       <h2>매수선까지 남은 거리</h2>
-      <p class="sub">봇은 RSI가 30 아래로 내려가는 순간(오르는 흐름 속 잠깐의 하락)을 기다려요.</p>
+      <p class="sub">${scalp ? "단타 봇은 1분봉 RSI가 30 아래로 눌렸다가 다시 올라오는 순간 사요. 산 날 장 마감 10분 전에는 전부 팔아요."
+                            : "봇은 RSI가 30 아래로 내려가는 순간(오르는 흐름 속 잠깐의 하락)을 기다려요."}</p>
       ${rail}
     </section>
     <section>
@@ -274,15 +287,19 @@ function render(mk, s) {
 }
 
 async function refresh() { render(market, await load(market)); }
+function syncTabs() {
+  document.querySelectorAll("[data-mk]").forEach(x => x.setAttribute("aria-selected", x.dataset.mk === market));
+  document.querySelectorAll("[data-st]").forEach(x => x.setAttribute("aria-selected", x.dataset.st === style));
+  history.replaceState(null, "", "?m=" + market + (style ? "&s=" + style : ""));
+}
 document.querySelectorAll(".seg button").forEach(b => {
-  b.setAttribute("aria-selected", b.dataset.mk === market);
   b.onclick = () => {
-    market = b.dataset.mk;
-    document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-selected", x === b));
-    history.replaceState(null, "", "?m=" + market);
+    if ("mk" in b.dataset) market = b.dataset.mk; else style = b.dataset.st;
+    syncTabs();
     refresh();
   };
 });
+syncTabs();
 refresh();
 setInterval(refresh, 60 * 1000);
 </script>
