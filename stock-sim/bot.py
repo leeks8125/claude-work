@@ -37,7 +37,7 @@ RULES = {
     # tickers: 거래 상위 목록을 못 받을 때만 쓰는 예비 종목
     "US": {**_COMMON, "tickers": ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL"],
            "start_cash": 10_000.0,
-           "top_n": 100, "region": "us", "min_cap": 2e9, "min_cap_text": "$20억",
+           "top_n": 200, "region": "us", "min_cap": 2e9, "min_cap_text": "$20억",   # 2026-12-16: 100 → 200
            # 1배 주식형 ETF (레버리지·인버스 없음) — 주식과 함께 거래대금으로 줄 세워 상위 100에 들면 매매
            "etfs": ["SPY", "QQQ", "IWM", "DIA", "VOO", "IVV", "VTI", "RSP", "XLK", "XLF", "XLE", "XLV", "XLI",
                     "XLY", "XLP", "XLU", "XLB", "XLC", "XLRE", "SMH", "SOXX", "XBI", "KRE", "ARKK", "EEM", "EFA",
