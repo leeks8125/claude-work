@@ -165,6 +165,29 @@ def test_scalp6_rules():
     assert "+6% 익절" in " ".join(bot.rules_text("KR", "_scalp6"))
 
 
+def test_scalp_amount_accounts():
+    """단타 4%·6% 모두 시작 금액별 계좌 (국장 100만·1000만·1억, 미장 $1,000·$10,000·$100,000)."""
+    kr = {"_scalp": 1e7, "_scalp_1m": 1e6, "_scalp_100m": 1e8, "_scalp6": 1e7, "_scalp6_1m": 1e6, "_scalp6_100m": 1e8}
+    us = {"_scalp": 1e4, "_scalp_1k": 1e3, "_scalp_100k": 1e5, "_scalp6": 1e4, "_scalp6_1k": 1e3, "_scalp6_100k": 1e5}
+    for mk, want in (("KR", kr), ("US", us)):
+        got = {a: bot.start_cash(mk, a) for a in bot.ACCOUNTS[mk] if bot.is_scalp(a)}
+        assert got == want, (mk, got)
+        for a in want:
+            assert a in bot.ACCOUNT_LABEL and bot.SCALP_ACCTS[a]["take_profit"] == (0.06 if a.startswith("_scalp6") else 0.04)
+    assert bot.state_file("KR", "_scalp_1m").name == "bot_portfolio_kr_scalp_1m.json"
+    assert bot.state_file("US", "_scalp6_100k").name == "bot_portfolio_scalp6_100k.json"
+
+
+def test_scalp_records_skipped():
+    """100만원 계좌는 한 번에 20만원까지 — 1주가 더 비싸면 '못 산 종목'에 하루 한 번 기록."""
+    c, v = dip_then_up()
+    c = c * 3000; s = bot.new_state("KR", "_scalp_1m")      # 1주 ≈ 30만원
+    for _ in range(2):
+        bot.scalp_decide("KR", s, bars_for({"A.KS": (c, v)}), {"A.KS": c.iloc[-1]}, {"A.KS": "에이"}, at("09:41"),
+                         bot.SCALP_ACCTS["_scalp_1m"], "_scalp_1m")
+    assert not s["holdings"] and len(s.get("skipped", [])) == 1 and s["skipped"][0]["종목"] == "에이"
+
+
 def test_scalp_not_in_swing():
     for mk in ("KR", "US"):
         assert "_scalp" in bot.ACCOUNTS[mk] and "_scalp6" in bot.ACCOUNTS[mk]
@@ -179,8 +202,9 @@ def test_scalp_not_in_swing():
     bot.daily_closes = lambda mk, t: {}
     bot.check_once("KR")
     assert ("scalp", "_scalp", 0.04) in called and ("scalp", "_scalp6", 0.06) in called
+    assert ("scalp", "_scalp_1m", 0.04) in called and ("scalp", "_scalp6_100m", 0.06) in called
     assert not any(k == "swing" and bot.is_scalp(a) for k, a, *_ in called)
-    assert sum(1 for k, *_ in called if k == "swing") == len(bot.ACCOUNTS["KR"]) - 2
+    assert sum(1 for k, *_ in called if k == "swing") == 3 and sum(1 for k, *_ in called if k == "scalp") == 6
 
 if __name__ == "__main__":
     tests = [(k, v) for k, v in dict(globals()).items() if k.startswith("test_") and callable(v)]

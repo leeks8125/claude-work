@@ -57,13 +57,17 @@ ACCOUNTS = {"KR": {"": None, "_1m": 1_000_000.0, "_100m": 100_000_000.0},       
             "US": {"": None, "_1k": 1_000.0, "_100k": 100_000.0}}                    # 미장도 같은 10배 차이 (12-14)
 ACCOUNT_LABEL = {"": "", "_1m": "100만원 계좌", "_100m": "1억 계좌", "_1k": "$1,000 계좌", "_100k": "$100,000 계좌",
                  "_scalp": "단타 4% 계좌", "_scalp6": "단타 6% 계좌"}
-for _a in ACCOUNTS.values():   # 단타 계좌 (2026-12-16): 같은 시세로 돌지만 규칙은 SCALP_ACCTS(1분봉, 당일 정리)
-    _a["_scalp"] = None        # +4% / -2%
-    _a["_scalp6"] = None       # +6% / -3% (2026-12-16 추가)
+# 단타 계좌 (2026-12-16): 같은 시세로 돌지만 규칙은 SCALP_ACCTS(1분봉, 당일 정리).
+# 단타 4%(+4/-2%)·단타 6%(+6/-3%) 각각 기본 계좌와 같은 시작 금액들로 — 예: _scalp_1m = 단타 4% 100만원 계좌
+for _mk, _a in ACCOUNTS.items():
+    for _base, _cash in list(_a.items()):
+        for _rule, _name in (("_scalp", "단타 4%"), ("_scalp6", "단타 6%")):
+            _a[_rule + _base] = _cash
+            ACCOUNT_LABEL[_rule + _base] = f"{_name} " + (ACCOUNT_LABEL[_base] or "계좌")
 
 
 def is_scalp(acct):
-    return acct in SCALP_ACCTS
+    return acct.startswith("_scalp")
 
 
 def start_cash(mk, acct=""):
@@ -256,7 +260,9 @@ SCALP = {"rsi_n": 14, "rsi_buy": 30, "take_profit": 0.04, "stop_loss": 0.02,   #
          "max_buys": 2, "skip_open_min": 5, "no_entry_min": 30, "flat_min": 10}
 
 
-SCALP_ACCTS = {"_scalp": SCALP, "_scalp6": {**SCALP, "take_profit": 0.06, "stop_loss": 0.03}}   # 계좌별 단타 규칙
+SCALP_RULES = {"_scalp": SCALP, "_scalp6": {**SCALP, "take_profit": 0.06, "stop_loss": 0.03}}
+SCALP_ACCTS = {a: SCALP_RULES["_" + a.split("_")[1]]                                   # 계좌별 단타 규칙
+               for accts in ACCOUNTS.values() for a in accts if is_scalp(a)}
 
 
 def scalp_signal(close, vol, p=SCALP):
@@ -341,6 +347,12 @@ def scalp_decide(mk, s, bars, prices, names, now_wall, p=SCALP, acct="_scalp"):
                     trade(mk, s, "매수", sym, qty, price, f"1분봉 RSI {r_now:.0f} 반등 + 오늘 평균 체결가 {money(m, vwap)} 위",
                           names.get(sym), acct=acct)
                     s["holdings"][sym]["day"] = today
+                else:   # 살 때가 왔는데 1주가 한 번에 쓸 수 있는 돈보다 비쌈 — 하루 한 번만 기록 (비교 페이지용)
+                    sk = s.setdefault("skipped", [])
+                    if not any(x["코드"] == sym and x["시간"][:10] == kst_str()[:10] for x in sk):
+                        sk.append({"시간": kst_str(), "종목": names.get(sym, short(m, sym)), "코드": sym,
+                                   "가격": price, "쓸 수 있는 돈": min(s["cash"], total * p["max_weight"])})
+                        del sk[:-50]
     s["last_prices"] = {k: prices[k] for k in s["holdings"] if k in prices}   # 페이지·요약이 지금 가격으로 계산
     total = s["cash"] + sum(x["qty"] * prices.get(k, x["entry"]) for k, x in s["holdings"].items())
     s.setdefault("equity", {})[today] = round(total, 2)
@@ -687,7 +699,7 @@ def close_summary(mk, test=False):
     today = market_day(mk)
     name = "국장" if mk == "KR" else "미장"
     rows = []
-    for a in sorted(ACCOUNTS[mk], key=lambda a: -start_cash(mk, a)):
+    for a in sorted(ACCOUNTS[mk], key=lambda a: (a.startswith("_scalp6"), is_scalp(a), -start_cash(mk, a))):
         s = load_state(mk, a)
         if (s.get("last_note") or "").startswith("휴장"):
             notify(f"🌙 {name} 오늘 휴장", "오늘은 시세가 없어 매매하지 않았어요.", ["zzz"])

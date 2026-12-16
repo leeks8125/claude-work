@@ -35,7 +35,7 @@
   .seg button { border: 0; background: none; color: var(--muted); font: 600 14px/1 "IBM Plex Sans KR", sans-serif;
                 padding: 8px 14px; border-radius: 999px; cursor: pointer; }
   .seg button[aria-selected="true"] { background: var(--ink); color: var(--bg); }
-  .nav { display: flex; align-items: center; gap: 14px; }
+  .nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
   .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 28px; font-size: 14px; color: var(--muted); }
   .live { display: flex; align-items: center; gap: 8px; }
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line); flex: none; }
@@ -92,6 +92,11 @@
         <button role="tab" data-mk="KR" aria-selected="true">국장</button>
         <button role="tab" data-mk="US" aria-selected="false">미장</button>
       </div>
+      <div class="seg" role="tablist" aria-label="매매 방식">
+        <button role="tab" data-st="" aria-selected="true">기본</button>
+        <button role="tab" data-st="scalp" aria-selected="false">단타 4%</button>
+        <button role="tab" data-st="scalp6" aria-selected="false">단타 6%</button>
+      </div>
     </div>
   </div>
   <main id="view"><h1>세 계좌 기록을 불러오는 중이에요.</h1></main>
@@ -102,20 +107,24 @@
 </div>
 <script>
 const MK = {
-  KR: { label: "국장", cur: "₩", dec: 0, acc: [
-          { key: "huge", file: "bot_portfolio_kr_100m.json", name: "1억 계좌" },
-          { key: "big", file: "bot_portfolio_kr.json", name: "1000만원 계좌" },
-          { key: "small", file: "bot_portfolio_kr_1m.json", name: "100만원 계좌" }],
+  KR: { label: "국장", cur: "₩", dec: 0, pref: "bot_portfolio_kr", acc: [
+          { key: "huge", suf: "_100m", name: "1억 계좌" },
+          { key: "big", suf: "", name: "1000만원 계좌" },
+          { key: "small", suf: "_1m", name: "100만원 계좌" }],
         why: "100만원 계좌는 1주에 20만원이 넘는 종목을 못 사요. 반대로 1억 계좌는 한 번에 2천만원어치를 사요.",
         skipEmpty: "살 때가 온 종목이 1주에 20만원을 넘으면 여기 찍혀요." },
-  US: { label: "미장", cur: "$", dec: 2, acc: [
-          { key: "huge", file: "bot_portfolio_100k.json", name: "$100,000 계좌" },
-          { key: "big", file: "bot_portfolio.json", name: "$10,000 계좌" },
-          { key: "small", file: "bot_portfolio_1k.json", name: "$1,000 계좌" }],
+  US: { label: "미장", cur: "$", dec: 2, pref: "bot_portfolio", acc: [
+          { key: "huge", suf: "_100k", name: "$100,000 계좌" },
+          { key: "big", suf: "", name: "$10,000 계좌" },
+          { key: "small", suf: "_1k", name: "$1,000 계좌" }],
         why: "$1,000 계좌는 1주에 $200가 넘는 종목(SPY, MSFT 같은)을 못 사요. 반대로 $100,000 계좌는 한 번에 $20,000어치를 사요.",
         skipEmpty: "살 때가 온 종목이 1주에 $200를 넘으면 여기 찍혀요." },
 };
-let market = new URLSearchParams(location.search).get("m") === "US" ? "US" : "KR";
+const qs = new URLSearchParams(location.search);
+let market = qs.get("m") === "US" ? "US" : "KR";
+let style = ["scalp", "scalp6"].includes(qs.get("s")) ? qs.get("s") : "";   // 단타 계좌도 금액별로 (2026-12-16)
+const STYLE_NAME = { "": "", scalp: "단타 4% ", scalp6: "단타 6% " };
+const fileOf = (mk, x, st) => MK[mk].pref + (st ? "_" + st : "") + x.suf + ".json";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const won = v => { const c = MK[market], d = Math.abs(v) >= 1000 ? 0 : c.dec;
   return (v < 0 ? "-" : "") + c.cur + Math.abs(v).toLocaleString("ko-KR", { minimumFractionDigits: d, maximumFractionDigits: d }); };
@@ -204,9 +213,9 @@ function hookChart() {
 }
 
 async function refresh() {
-  const mk = market, ACC = MK[mk].acc;
-  const all = await Promise.all(ACC.map(x => load(x.file)));
-  if (mk !== market) return;   // 탭을 바꾸는 사이 늦게 도착한 결과는 버림
+  const mk = market, st = style, ACC = MK[mk].acc.map(x => ({ ...x, name: STYLE_NAME[st] + x.name }));
+  const all = await Promise.all(ACC.map(x => load(fileOf(mk, x, st))));
+  if (mk !== market || st !== style) return;   // 탭을 바꾸는 사이 늦게 도착한 결과는 버림
   const view = document.getElementById("view"), live = document.getElementById("live");
   const ok = ACC.map((x, i) => ({ ...x, s: all[i] })).filter(x => x.s);
   const a = (ok.find(x => x.key === "big") || ok[0] || {}).s;
@@ -267,16 +276,20 @@ async function refresh() {
     <section><h2>최근 거래</h2><p class="sub">모든 계좌 거래를 최근 것부터 20개까지 보여줘요.</p>${tradesHtml}</section>`;
   hookChart();
 }
+function syncTabs() {
+  document.querySelectorAll("[data-mk]").forEach(x => x.setAttribute("aria-selected", x.dataset.mk === market));
+  document.querySelectorAll("[data-st]").forEach(x => x.setAttribute("aria-selected", x.dataset.st === style));
+  history.replaceState(null, "", "?m=" + market + (style ? "&s=" + style : ""));
+}
 document.querySelectorAll(".seg button").forEach(b => {
-  b.setAttribute("aria-selected", b.dataset.mk === market);
   b.onclick = () => {
-    market = b.dataset.mk;
-    document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-selected", x === b));
-    history.replaceState(null, "", "?m=" + market);
+    if ("mk" in b.dataset) market = b.dataset.mk; else style = b.dataset.st;
+    syncTabs();
     document.getElementById("view").innerHTML = "<h1>불러오는 중이에요.</h1>";
     refresh();
   };
 });
+syncTabs();
 refresh();
 setInterval(refresh, 60 * 1000);
 </script>
