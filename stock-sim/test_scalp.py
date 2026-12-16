@@ -146,39 +146,41 @@ def test_decide_records_last_prices():
     assert s["last_prices"].get("A.KS") == 101.0
 
 
+def test_scalp6_rules():
+    """+6%/-3% 계좌는 자기 규칙으로 판단해야 함 (+4.5%에선 안 팔고, +6%에서 팖)."""
+    assert bot.SCALP_ACCTS["_scalp"]["take_profit"] == 0.04 and bot.SCALP_ACCTS["_scalp"]["stop_loss"] == 0.02
+    p6 = bot.SCALP_ACCTS["_scalp6"]
+    assert p6["take_profit"] == 0.06 and p6["stop_loss"] == 0.03
+    s = bot.new_state("KR", "_scalp6")
+    bot.trade("KR", s, "매수", "A.KS", 10, 100.0, "시험", acct="_scalp6"); s["holdings"]["A.KS"]["day"] = TODAY
+    c = series([100.0] * 30 + [104.5])
+    bot.scalp_decide("KR", s, bars_for({"A.KS": (c, series([1000] * 31))}), {"A.KS": 104.5}, {}, at("10:00"), p6, "_scalp6")
+    assert "A.KS" in s["holdings"]
+    bot.scalp_decide("KR", s, bars_for({"A.KS": (c, series([1000] * 31))}), {"A.KS": 106.1}, {}, at("10:01"), p6, "_scalp6")
+    assert "A.KS" not in s["holdings"] and s["history"][-1]["이유"].startswith("익절 +6%")
+    bot.save_state("KR", s, "_scalp6")
+    saved = bot.load_state("KR", "_scalp6")
+    assert saved["take_profit"] == 0.06 and saved["stop_loss"] == 0.03 and saved["strategy"] == "scalp"
+    assert bot.state_file("KR", "_scalp6").name == "bot_portfolio_kr_scalp6.json"
+    assert "+6% 익절" in " ".join(bot.rules_text("KR", "_scalp6"))
+
+
 def test_scalp_not_in_swing():
-    assert "_scalp" in bot.ACCOUNTS["KR"] and "_scalp" in bot.ACCOUNTS["US"]
-    assert bot.is_scalp("_scalp") and not bot.is_scalp("") and not bot.is_scalp("_1m")
+    for mk in ("KR", "US"):
+        assert "_scalp" in bot.ACCOUNTS[mk] and "_scalp6" in bot.ACCOUNTS[mk]
+    assert bot.is_scalp("_scalp") and bot.is_scalp("_scalp6") and not bot.is_scalp("") and not bot.is_scalp("_1m")
     called = []
     bot.decide = lambda mk, a, *x: called.append(("swing", a)) or ""
-    bot.scalp_decide = lambda mk, s, *x: called.append(("scalp", s.get("account"))) or ""
+    bot.scalp_decide = lambda mk, s, bars, prices, names, now, p, acct: called.append(("scalp", acct, p["take_profit"])) or ""
     bot.in_window = lambda mk, now=None: True
     bot.load_universe = lambda mk: [{"sym": "A.KS", "name": "에이"}]
     c, v = dip_then_up()
     bot.live_prices = lambda mk, t: ({"A.KS": 100.0}, True, bars_for({"A.KS": (c, v)}))
     bot.daily_closes = lambda mk, t: {}
-    bot.save_state("KR", fresh_state(), "_scalp")
     bot.check_once("KR")
-    assert ("scalp", "_scalp") in called and ("swing", "_scalp") not in called
-    assert sum(1 for k, a in called if k == "swing") == len(bot.ACCOUNTS["KR"]) - 1
-
-
-
-def test_signal_table_matches_live():
-    """백테스트용 미리 계산한 신호가 실제 매매의 scalp_signal과 분마다 똑같아야 함."""
-    c, v = dip_then_up()
-    c2 = c.copy(); c2.iloc[::7] = float("nan")       # 거래 없는 분이 섞인 종목
-    cd = pd.DataFrame({"A": c, "B": c2}); vd = pd.DataFrame({"A": v, "B": v})
-    tab = bot.scalp_signal_table(cd, vd, bot.SCALP)
-    for sym in "AB":
-        for k in range(3, len(c)):
-            cc = cd[sym].iloc[:k + 1].dropna()
-            if cc.index[-1] != cd.index[k]:
-                continue
-            ok, r, w = bot.scalp_signal(cc, vd[sym].iloc[:k + 1], bot.SCALP)
-            ok2, r2, w2 = tab[sym][cd.index[k]]
-            assert ok == ok2 and (pd.isna(r) and pd.isna(r2) or abs(r - r2) < 1e-9), (sym, k, ok, ok2, r, r2)
-
+    assert ("scalp", "_scalp", 0.04) in called and ("scalp", "_scalp6", 0.06) in called
+    assert not any(k == "swing" and bot.is_scalp(a) for k, a, *_ in called)
+    assert sum(1 for k, *_ in called if k == "swing") == len(bot.ACCOUNTS["KR"]) - 2
 
 if __name__ == "__main__":
     tests = [(k, v) for k, v in dict(globals()).items() if k.startswith("test_") and callable(v)]

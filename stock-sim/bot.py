@@ -56,13 +56,14 @@ KST = "Asia/Seoul"
 ACCOUNTS = {"KR": {"": None, "_1m": 1_000_000.0, "_100m": 100_000_000.0},          # 1억: 2026-12-14 추가
             "US": {"": None, "_1k": 1_000.0, "_100k": 100_000.0}}                    # 미장도 같은 10배 차이 (12-14)
 ACCOUNT_LABEL = {"": "", "_1m": "100만원 계좌", "_100m": "1억 계좌", "_1k": "$1,000 계좌", "_100k": "$100,000 계좌",
-                 "_scalp": "단타 계좌"}
-for _a in ACCOUNTS.values():   # 단타 계좌 (2026-12-16): 같은 시세로 돌지만 규칙은 SCALP(1분봉, 당일 정리)
-    _a["_scalp"] = None
+                 "_scalp": "단타 4% 계좌", "_scalp6": "단타 6% 계좌"}
+for _a in ACCOUNTS.values():   # 단타 계좌 (2026-12-16): 같은 시세로 돌지만 규칙은 SCALP_ACCTS(1분봉, 당일 정리)
+    _a["_scalp"] = None        # +4% / -2%
+    _a["_scalp6"] = None       # +6% / -3% (2026-12-16 추가)
 
 
 def is_scalp(acct):
-    return acct == "_scalp"
+    return acct in SCALP_ACCTS
 
 
 def start_cash(mk, acct=""):
@@ -175,7 +176,7 @@ def load_universe(mk):
 def rules_text(mk, acct=""):
     m, r = MARKETS[mk], RULES[mk]
     if is_scalp(acct):
-        p = SCALP
+        p = SCALP_ACCTS[acct]
         return [
             f"단타 (1분봉, 그날 사서 그날 다 팖) — 종목은 기본 봇과 같은 금일 거래대금 상위 {r['top_n']}개",
             f"자금: 전용 가상 계좌 {money(m, start_cash(mk, acct), 0)}, 한 번 살 때 최대 총 계좌금액의 {p['max_weight']*100:.0f}%",
@@ -255,6 +256,9 @@ SCALP = {"rsi_n": 14, "rsi_buy": 30, "take_profit": 0.04, "stop_loss": 0.02,   #
          "max_buys": 2, "skip_open_min": 5, "no_entry_min": 30, "flat_min": 10}
 
 
+SCALP_ACCTS = {"_scalp": SCALP, "_scalp6": {**SCALP, "take_profit": 0.06, "stop_loss": 0.03}}   # 계좌별 단타 규칙
+
+
 def scalp_signal(close, vol, p=SCALP):
     """오늘 1분봉 종가·거래량 → (살까?, 지금 RSI, 오늘 VWAP).
     1분봉 RSI가 30 아래에 있다가 다시 위로 올라오고(눌렸다 반등), 가격이 오늘 평균 체결가(VWAP) 이상일 때."""
@@ -295,12 +299,11 @@ def scalp_exit(price, entry, p=SCALP):
     return None
 
 
-def scalp_decide(mk, s, bars, prices, names, now_wall, p=SCALP):
+def scalp_decide(mk, s, bars, prices, names, now_wall, p=SCALP, acct="_scalp"):
     """단타 계좌 한 번 판단. now_wall: 지금 시각(거래소 시간). 매수 가능 시간은 마지막 1분봉 시각으로 봄(국장은 ~20분 늦음)."""
     m = MARKETS[mk]
     today = now_wall.strftime("%Y-%m-%d")     # 거래소 기준 날짜 (= market_day, 백테스트에선 그날)
     start, end = window(mk, now_wall)
-    acct = "_scalp"
     closes, vols = bars.get("Close"), bars.get("Volume")
     flat = now_wall >= end - pd.Timedelta(minutes=p["flat_min"])
     for sym, h in list(s["holdings"].items()):
@@ -374,7 +377,7 @@ def save_state(mk, s, acct=""):
     s["take_profit"], s["stop_loss"] = RULES[mk]["take_profit"], RULES[mk]["stop_loss"]
     s["half_profit"] = RULES[mk]["half_profit"]
     if is_scalp(acct):
-        s["take_profit"], s["stop_loss"], s["half_profit"] = SCALP["take_profit"], SCALP["stop_loss"], None
+        s["take_profit"], s["stop_loss"], s["half_profit"] = SCALP_ACCTS[acct]["take_profit"], SCALP_ACCTS[acct]["stop_loss"], None
         s["strategy"] = "scalp"
     s["market"] = mk
     f = state_file(mk, acct)
@@ -524,7 +527,7 @@ def check_once(mk, force=False):
     notes = {}
     for a, s in states.items():
         if is_scalp(a):
-            notes[a] = scalp_decide(mk, s, bars, prices, names, pd.Timestamp.now(tz=m["tz"]))
+            notes[a] = scalp_decide(mk, s, bars, prices, names, pd.Timestamp.now(tz=m["tz"]), SCALP_ACCTS[a], a)
         else:
             notes[a] = decide(mk, a, s, ind, prices, names, no_data)
         save_state(mk, s, a)
@@ -696,7 +699,9 @@ def close_summary(mk, test=False):
         n = sum(1 for x in s["history"] if x.get("거래일", x["시간"][:10]) == today)
         label = money(m, start, 0).replace("₩10,000,000", "1000만원").replace("₩1,000,000", "100만원") \
                                   .replace("₩100,000,000", "1억")
-        label = ("단타 " if is_scalp(a) else "") + label
+        if is_scalp(a):
+            q = SCALP_ACCTS[a]
+            label = f"단타 +{q['take_profit'] * 100:g}/-{q['stop_loss'] * 100:g}% " + label
         rows.append(f"{label}: {money(m, total)} ({total / start * 100 - 100:+.2f}%) · "
                     f"오늘 {total / prev * 100 - 100:+.2f}% · 매매 {n}건 · 보유 {len(s['holdings'])}")
     notify(("[시험] " if test else "") + f"📒 {name} 장 마감 ({today})", "\n".join(rows), ["memo"])

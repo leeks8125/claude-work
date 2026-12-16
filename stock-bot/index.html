@@ -136,7 +136,8 @@
       </div>
       <div class="seg" role="tablist" aria-label="매매 방식">
         <button role="tab" data-st="" aria-selected="true">기본</button>
-        <button role="tab" data-st="scalp" aria-selected="false">단타</button>
+        <button role="tab" data-st="scalp" aria-selected="false">단타 4%</button>
+        <button role="tab" data-st="scalp6" aria-selected="false">단타 6%</button>
       </div>
     </div>
   </div>
@@ -148,12 +149,13 @@
 </div>
 <script>
 const FILES = { KR: "bot_portfolio_kr.json", US: "bot_portfolio.json",
-                KRscalp: "bot_portfolio_kr_scalp.json", USscalp: "bot_portfolio_scalp.json" };  // 단타: 2026-12-16
+                KRscalp: "bot_portfolio_kr_scalp.json", USscalp: "bot_portfolio_scalp.json",      // 단타 +4/-2%: 2026-12-16
+                KRscalp6: "bot_portfolio_kr_scalp6.json", USscalp6: "bot_portfolio_scalp6.json" }; // 단타 +6/-3%
 const CUR = { KR: { sym: "₩", dec: 0 }, US: { sym: "$", dec: 2 } };
 const RSI_BUY = 30, RSI_TOP = 60;   // 레일: 30(매수선) ~ 60
 const qs = new URLSearchParams(location.search);
 let market = qs.get("m") === "US" ? "US" : "KR";
-let style = qs.get("s") === "scalp" ? "scalp" : "";
+let style = ["scalp", "scalp6"].includes(qs.get("s")) ? qs.get("s") : "";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function money(mk, v, dec) {
@@ -245,7 +247,7 @@ function render(mk, s) {
     return { x, amt, buy, bal };
   }).reverse();
   const book = `<div class="book">
-      <div class="book-title"><b>${mk === "KR" ? "국장" : "미장"}${scalp ? " 단타" : ""} 가상 계좌 통장</b><span>${esc((s.created || "").slice(0, 10))} 개설 · 시작 ${money(mk, start, 0)}</span></div>
+      <div class="book-title"><b>${mk === "KR" ? "국장" : "미장"}${scalp ? ` 단타 +${Math.round(tp * 100)}/-${Math.round(sl * 100)}%` : ""} 가상 계좌 통장</b><span>${esc((s.created || "").slice(0, 10))} 개설 · 시작 ${money(mk, start, 0)}</span></div>
       ${lines.length ? `<div class="scroll"><table>
         <tr><th>날짜</th><th>적요</th><th>거래금액</th><th>잔액</th></tr>
         ${lines.map(({ x, amt, buy, bal }) => `<tr>
