@@ -250,7 +250,8 @@ def buy_qty(price, cash, total, fee_buy, r):
 
 
 # ---------- 단타 (1분봉, 2026-12-16) — 당일에 사고팔고 끝냄 ----------
-SCALP = {"rsi_n": 14, "rsi_buy": 30, "take_profit": 0.02, "stop_loss": 0.01, "max_weight": 0.20,
+SCALP = {"rsi_n": 14, "rsi_buy": 30, "take_profit": 0.04, "stop_loss": 0.02,   # 2026-12-16: 2%/1% → 4%/2%
+         "max_weight": 0.20,
          "max_buys": 2, "skip_open_min": 5, "no_entry_min": 30, "flat_min": 10}
 
 

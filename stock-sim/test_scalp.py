@@ -45,9 +45,9 @@ def test_signal_zero_volume():
 
 
 def test_exit_values():
-    assert bot.scalp_exit(102.0, 100.0).startswith("익절")
-    assert bot.scalp_exit(98.9, 100.0).startswith("손절")
-    assert bot.scalp_exit(100.5, 100.0) is None
+    assert bot.scalp_exit(104.0, 100.0).startswith("익절")
+    assert bot.scalp_exit(97.9, 100.0).startswith("손절")
+    assert bot.scalp_exit(103.5, 100.0) is None and bot.scalp_exit(98.5, 100.0) is None
 
 
 # ---------- Task 2: 실제 계좌 판단 ----------
@@ -88,8 +88,8 @@ def test_decide_buys_on_signal():
 def test_decide_take_profit():
     s = fresh_state()
     bot.trade("KR", s, "매수", "A.KS", 10, 100.0, "시험", acct="_scalp"); s["holdings"]["A.KS"]["day"] = TODAY
-    c = series([100.0] * 30 + [102.5])
-    bot.scalp_decide("KR", s, bars_for({"A.KS": (c, series([1000] * 31))}), {"A.KS": 102.5}, {}, at("10:00"))
+    c = series([100.0] * 30 + [104.5])
+    bot.scalp_decide("KR", s, bars_for({"A.KS": (c, series([1000] * 31))}), {"A.KS": 104.5}, {}, at("10:00"))
     assert "A.KS" not in s["holdings"] and s["history"][-1]["이유"].startswith("익절")
 
 

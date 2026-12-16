@@ -217,7 +217,7 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
 
 ## 단타 (scalp) account — 1-minute bars (2026-12-16)
 - Extra account `_scalp` per market (KR ₩10,000,000 → `bot_portfolio_kr_scalp.json`, US $10,000 → `bot_portfolio_scalp.json`), runs in the same relay run and reuses the 1m bars `live_prices` already downloads (`check_once` routes `_scalp` to `scalp_decide`, others to the swing `decide`).
-- Rules (`SCALP` in bot.py): buy when 1m RSI(14) crosses up through 30 and price ≥ today's VWAP; entries only from open+5min to close−30min (by last bar time); ≤20% per buy; max 2 buys per stock per day. Sell +2% / −1%, everything at close−10min; anything left from a previous day is sold immediately.
+- Rules (`SCALP` in bot.py): buy when 1m RSI(14) crosses up through 30 and price ≥ today's VWAP; entries only from open+5min to close−30min (by last bar time); ≤20% per buy; max 2 buys per stock per day. Sell +4% / −2% (changed from +2%/−1% on 2026-12-16 at the owner's request, after the backtest), everything at close−10min; anything left from a previous day is sold immediately.
 - No per-trade ntfy for scalp (too many); it appears in the close summary as "단타 …".
 - **KR Yahoo 1m bars arrive ~20 min late** → KR scalp trades on delayed prices. Real-time needs the KIS API.
 - Status page: second tab group 기본/단타 (`?m=KR&s=scalp`). The compare page does not include scalp (it compares start amounts).
