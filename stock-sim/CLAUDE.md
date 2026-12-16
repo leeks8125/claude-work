@@ -236,3 +236,4 @@ Read the root `../CLAUDE.md` first; it covers the owner, the workflow, and the c
   - US: 기본 +2.62% (from 11-20, 1 sell), 단타4% −16.38% (213 sells, fees $1,261), 단타6% −13.30% (169 sells); SPY −4.49%.
   - vs the 100-name universe: KR 단타4% dropped (+11.68 → +2.63), 단타6% held (+20.70 → +19.25); US scalps got worse (−12.75 → −16.38, −6.82 → −13.30).
 - **US cap floor back to $20억 (2026-12-16, same day)** after the 200-name backtest showed US scalps worse with the $1억 floor. US top_n stays 200.
+- US 1-month at $20억 / 200 names (rerun after the revert): 기본 +2.62%, 단타4% −15.94% (220 sells, fees $1,255), 단타6% −12.95% (170 sells, fees $1,062). Practically the same as $1억 — the cap floor barely matters; the 200-name universe (vs 100) is what made US scalps worse (−12.75 / −6.82 with 100 names).
