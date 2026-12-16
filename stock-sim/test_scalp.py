@@ -136,6 +136,16 @@ def test_no_entry_late():
     assert not s["holdings"]
 
 
+
+def test_decide_records_last_prices():
+    """페이지·장 마감 요약이 보유 종목을 지금 가격으로 계산할 수 있게 last_prices를 저장해야 함."""
+    s = fresh_state()
+    bot.trade("KR", s, "매수", "A.KS", 10, 100.0, "시험", acct="_scalp"); s["holdings"]["A.KS"]["day"] = TODAY
+    c = series([101.0] * 31)
+    bot.scalp_decide("KR", s, bars_for({"A.KS": (c, series([1000] * 31))}), {"A.KS": 101.0}, {}, at("10:00"))
+    assert s["last_prices"].get("A.KS") == 101.0
+
+
 def test_scalp_not_in_swing():
     assert "_scalp" in bot.ACCOUNTS["KR"] and "_scalp" in bot.ACCOUNTS["US"]
     assert bot.is_scalp("_scalp") and not bot.is_scalp("") and not bot.is_scalp("_1m")

@@ -337,6 +337,7 @@ def scalp_decide(mk, s, bars, prices, names, now_wall, p=SCALP):
                     trade(mk, s, "매수", sym, qty, price, f"1분봉 RSI {r_now:.0f} 반등 + 오늘 평균 체결가 {money(m, vwap)} 위",
                           names.get(sym), acct=acct)
                     s["holdings"][sym]["day"] = today
+    s["last_prices"] = {k: prices[k] for k in s["holdings"] if k in prices}   # 페이지·요약이 지금 가격으로 계산
     total = s["cash"] + sum(x["qty"] * prices.get(k, x["entry"]) for k, x in s["holdings"].items())
     s.setdefault("equity", {})[today] = round(total, 2)
     n_today = sum(1 for x in s["history"] if x.get("거래일", x["시간"][:10]) == today)
