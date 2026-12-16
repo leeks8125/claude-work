@@ -231,6 +231,32 @@ def buy_qty(price, cash, total, fee_buy, r):
     return int(min(total * r["max_weight"], cash) // (price * (1 + fee_buy)))
 
 
+# ---------- 단타 (1분봉, 2026-12-16) — 당일에 사고팔고 끝냄 ----------
+SCALP = {"rsi_n": 14, "rsi_buy": 30, "take_profit": 0.02, "stop_loss": 0.01, "max_weight": 0.20,
+         "max_buys": 2, "skip_open_min": 5, "no_entry_min": 30, "flat_min": 10}
+
+
+def scalp_signal(close, vol, p=SCALP):
+    """오늘 1분봉 종가·거래량 → (살까?, 지금 RSI, 오늘 VWAP).
+    1분봉 RSI가 30 아래에 있다가 다시 위로 올라오고(눌렸다 반등), 가격이 오늘 평균 체결가(VWAP) 이상일 때."""
+    close, vol = close.dropna(), vol.reindex(close.dropna().index).fillna(0)
+    if len(close) < p["rsi_n"] + 1 or vol.sum() <= 0:
+        return False, float("nan"), float("nan")
+    vwap = float((close * vol).sum() / vol.sum())
+    r = rsi(close, p["rsi_n"])
+    prev, now = r.iloc[-2], r.iloc[-1]
+    ok = bool(pd.notna(prev) and pd.notna(now) and prev < p["rsi_buy"] <= now and close.iloc[-1] >= vwap)
+    return ok, float(now), vwap
+
+
+def scalp_exit(price, entry, p=SCALP):
+    if price >= entry * (1 + p["take_profit"]):
+        return f"익절 +{p['take_profit'] * 100:g}%"
+    if price <= entry * (1 - p["stop_loss"]):
+        return f"손절 -{p['stop_loss'] * 100:g}%"
+    return None
+
+
 def should_buy(price, ma, rsi_v, r):
     return pd.notna(ma) and pd.notna(rsi_v) and price > ma and rsi_v < r["rsi_buy"]
 
