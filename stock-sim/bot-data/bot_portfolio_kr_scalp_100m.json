@@ -4,8 +4,8 @@
   "history": [],
   "enabled": true,
   "created": "2026-12-16 16:06",
-  "last_check": "2026-12-17 09:11",
-  "last_note": "휴장 또는 시세 없음 — 매매 안 함",
+  "last_check": "2026-12-17 09:21",
+  "last_note": "단타 · 보유 0개 · 오늘 매매 0건",
   "last_prices": {},
   "start_cash": 100000000.0,
   "rules": [
@@ -20,5 +20,8 @@
   "stop_loss": 0.02,
   "half_profit": null,
   "strategy": "scalp",
-  "market": "KR"
+  "market": "KR",
+  "equity": {
+    "2026-12-17": 100000000.0
+  }
 }
