@@ -1430,7 +1430,7 @@
   ],
   "enabled": true,
   "created": "2026-12-16 16:06",
-  "last_check": "2026-12-26 00:14",
+  "last_check": "2026-12-26 00:15",
   "last_note": "휴장 또는 시세 없음 — 매매 안 함",
   "last_prices": {
     "XLI": 169.48500061035156,
@@ -1869,5 +1869,6 @@
     "MP": "MP",
     "RGTI": "RGTI",
     "PYPL": "PYPL"
-  }
+  },
+  "holiday_day": "2026-12-25"
 }
