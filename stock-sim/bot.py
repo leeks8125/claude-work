@@ -602,10 +602,28 @@ def git_push(msg):
     print("push 실패")
 
 
+def open_seen(mk):
+    """오늘 이 시장에서 시세가 한 번이라도 들어왔는지. 한 번도 없으면 공휴일(휴장)로 봄."""
+    return load_state(mk, "").get("open_seen_day") == market_day(mk)
+
+
+def mark_open_seen(mk):
+    s = load_state(mk, "")
+    s["open_seen_day"] = market_day(mk)
+    save_state(mk, s, "")
+
+
+def holiday_flagged(mk):
+    """오늘이 휴장(공휴일)으로 확인돼 이미 정리됐는지."""
+    return load_state(mk, "").get("holiday_day") == market_day(mk)
+
+
 def next_session(mk, now):
-    """지금이 장중이면 오늘 장, 아니면 다음 평일 장의 (시작, 끝)."""
+    """지금이 장중이면 오늘 장, 아니면 다음 평일 장의 (시작, 끝). 오늘이 휴장으로 확인됐으면 오늘은 건너뜀."""
     for k in range(8):
         start, end = window(mk, now + pd.Timedelta(days=k))
+        if k == 0 and holiday_flagged(mk):
+            continue
         if start.weekday() < 5 and now < end:
             return start, end
     raise RuntimeError("다음 장을 못 찾음")
@@ -699,10 +717,13 @@ def close_summary(mk, test=False):
     today = market_day(mk)
     name = "국장" if mk == "KR" else "미장"
     rows = []
+    if not test and load_state(mk, "").get("summary_day") == today:
+        print(mk, "오늘 장 마감 요약은 이미 보냄 — 다시 보내지 않음")   # 조기 마감일 등으로 같은 날 여러 번 끝나도 한 번만
+        return
     for a in sorted(ACCOUNTS[mk], key=lambda a: (a.startswith("_scalp6"), is_scalp(a), -start_cash(mk, a))):
         s = load_state(mk, a)
         if (s.get("last_note") or "").startswith("휴장"):
-            notify(f"🌙 {name} 오늘 휴장", "오늘은 시세가 없어 매매하지 않았어요.", ["zzz"])
+            print(mk, "오늘 휴장 — 알림 없음")   # 공휴일에는 알림을 보내지 않음 (2026-12-25 주인 요청)
             return
         total = s["cash"] + sum(x["qty"] * s.get("last_prices", {}).get(k, x["entry"]) for k, x in s["holdings"].items())
         start = start_cash(mk, a)
@@ -718,6 +739,10 @@ def close_summary(mk, test=False):
                     f"오늘 {total / prev * 100 - 100:+.2f}% · 매매 {n}건 · 보유 {len(s['holdings'])}")
     notify(("[시험] " if test else "") + f"📒 {name} 장 마감 ({today})", "\n".join(rows), ["memo"])
     print("\n".join(rows))
+    if not test:
+        s0 = load_state(mk, "")
+        s0["summary_day"] = today
+        save_state(mk, s0, "")
 
 
 def run_loop(mk, push=False, chain=False):
@@ -754,6 +779,8 @@ def run_loop(mk, push=False, chain=False):
     n_trades = lambda: sum(len(load_state(mk, a)["history"]) for a in ACCOUNTS[mk])
     n_hist, last_push = n_trades(), 0.0
     handoff = False
+    holiday = False
+    seen = open_seen(mk)
     while pd.Timestamp.now(tz=m["tz"]) < end:
         if pd.Timestamp.now(tz=m["tz"]) >= stop_at:
             handoff = True
@@ -764,13 +791,17 @@ def run_loop(mk, push=False, chain=False):
             note = f"오류: {e!r}"
             log(mk, note)
         print(kst_str(), mk, note[:150])
+        if not seen and not note.startswith("휴장"):
+            mark_open_seen(mk)    # 오늘은 시세가 들어옴 = 휴장 아님
+            seen = True
         now_n = n_trades()
         traded = now_n != n_hist
         if push and (traded or time.time() - last_push > 600):   # 매매가 있거나 10분마다 저장
             git_push(f"자동매매 {mk}: " + ("매매" if traded else "확인 기록"))
             n_hist, last_push = now_n, time.time()
         if note.startswith("휴장") and pd.Timestamp.now(tz=m["tz"]) > start + pd.Timedelta(minutes=45):
-            print(mk, "휴장으로 판단 — 종료"); break
+            holiday = not seen    # 오늘 시세가 한 번도 없었으면 공휴일 (장중에 잠깐 끊긴 거면 아님)
+            print(mk, "공휴일로 판단 — 종료" if holiday else "휴장으로 판단 — 종료"); break
         time.sleep(60 - time.time() % 60 + 1)    # 다음 1분 정각까지
     if handoff:   # 장이 아직 안 끝났으면 기록만 저장하고, 대기 중인 다음 실행이 이어받음
         print(mk, "실행 시간 한도 — 다음 실행이 이어받음")
@@ -779,7 +810,10 @@ def run_loop(mk, push=False, chain=False):
         return
     for a in ACCOUNTS[mk]:
         s = load_state(mk, a)
-        s["last_note"] = f"오늘 운영 끝 ({kst_str()}) · " + (s.get("last_note") or "")
+        if holiday:
+            s["holiday_day"] = market_day(mk)   # 오늘은 끝 — 다음 실행은 다음 거래일까지 기다림 (같은 날 반복 방지)
+        else:
+            s["last_note"] = f"오늘 운영 끝 ({kst_str()}) · " + (s.get("last_note") or "")
         save_state(mk, s, a)
     if push:
         git_push(f"자동매매 {mk}: 오늘 운영 끝")
