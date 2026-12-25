@@ -29,7 +29,7 @@ _COMMON = {
     "rsi_buy": 30,            # 최근 5일 RSI가 이 값보다 낮으면 '잠깐 떨어짐'
     "half_profit": None,      # 절반 익절 (예: 0.04 = +4%에 절반) — None이면 안 함 (2026-12-09 다시 끔)
     "take_profit": 0.12,      # +12% 전부 익절 (2026-12-09: 8% → 12%)
-    "max_weight": 0.20,       # 한 번 살 때 최대 금액 = 총 계좌금액(현금+주식)의 20%
+    "max_weight": 0.20,       # 한 번 살 때 최대 금액 = 지금 쓸 수 있는 현금의 20% (2026-12-25: 총 계좌금액 → 현금)
     "stop_loss": 0.04,        # -4% 손절
     "trend_exit": 0.03,       # 50일 평균보다 3% 넘게 아래면 정리
 }
@@ -183,7 +183,7 @@ def rules_text(mk, acct=""):
         p = SCALP_ACCTS[acct]
         return [
             f"단타 (1분봉, 그날 사서 그날 다 팖) — 종목은 기본 봇과 같은 금일 거래대금 상위 {r['top_n']}개",
-            f"자금: 전용 가상 계좌 {money(m, start_cash(mk, acct), 0)}, 한 번 살 때 최대 총 계좌금액의 {p['max_weight']*100:.0f}%",
+            f"자금: 전용 가상 계좌 {money(m, start_cash(mk, acct), 0)}, 한 번 살 때 최대 쓸 수 있는 현금의 {p['max_weight']*100:.0f}%",
             f"살 때: 1분봉 RSI({p['rsi_n']})가 {p['rsi_buy']} 아래로 눌렸다가 다시 위로 올라옴 + 가격이 오늘 평균 체결가(VWAP) 이상 "
             f"· 장 시작 {p['skip_open_min']}분 뒤부터 마감 {p['no_entry_min']}분 전까지만 · 같은 종목은 하루 {p['max_buys']}번까지",
             f"팔 때: +{p['take_profit']*100:g}% 익절 / -{p['stop_loss']*100:g}% 손절 / 마감 {p['flat_min']}분 전에 남은 것 전부 정리",
@@ -193,7 +193,7 @@ def rules_text(mk, acct=""):
     return [
         f"종목: 금일 거래대금 상위 {r['top_n']}개 (시가총액 {r['min_cap_text']} 이상, {'ETF·우선주 제외' if mk == 'KR' else '1배 주식형 ETF 30개 포함 · 레버리지·인버스 제외'}, 장중 {UNIVERSE_REFRESH_MIN}분마다 갱신 · 장 시작 직후는 전날 순위) "
         f"+ 이미 들고 있는 종목",
-        f"자금: 전용 가상 계좌 {money(m, start_cash(mk, acct), 0)}, 한 번 살 때 최대 총 계좌금액의 {r['max_weight']*100:.0f}%",
+        f"자금: 전용 가상 계좌 {money(m, start_cash(mk, acct), 0)}, 한 번 살 때 최대 쓸 수 있는 현금의 {r['max_weight']*100:.0f}%",
         f"살 때: 가격이 {r['ma']}일 평균보다 위(오르는 흐름) + 최근 {r['rsi_n']}일 RSI {r['rsi_buy']} 미만(잠깐 떨어짐)",
         f"팔 때: " + (f"+{r['half_profit']*100:.0f}%에 절반 익절, " if r.get("half_profit") else "")
         + f"+{r['take_profit']*100:.0f}% 익절 / -{r['stop_loss']*100:.0f}% 손절 / "
@@ -249,9 +249,14 @@ def exit_decision(price, h, ma, r):
     return None
 
 
-def buy_qty(price, cash, total, fee_buy, r):
-    """총 계좌금액의 max_weight 안에서, 가진 현금으로 살 수 있는 만큼 (1주 단위)."""
-    return int(min(total * r["max_weight"], cash) // (price * (1 + fee_buy)))
+def spend_limit(cash, r):
+    """한 번 살 때 쓸 수 있는 최대 금액 = 지금 쓸 수 있는 현금의 max_weight (2026-12-25: 총 계좌금액 기준에서 변경)."""
+    return cash * r["max_weight"]
+
+
+def buy_qty(price, cash, fee_buy, r):
+    """쓸 수 있는 현금의 max_weight 안에서 살 수 있는 만큼 (1주 단위, 수수료 포함)."""
+    return int(spend_limit(cash, r) // (price * (1 + fee_buy)))
 
 
 # ---------- 단타 (1분봉, 2026-12-16) — 당일에 사고팔고 끝냄 ----------
@@ -341,8 +346,7 @@ def scalp_decide(mk, s, bars, prices, names, now_wall, p=SCALP, acct="_scalp"):
                 if not ok or buys.get(sym, 0) >= p["max_buys"]:
                     continue
                 price = float(c.iloc[-1])
-                total = s["cash"] + sum(x["qty"] * prices.get(k, x["entry"]) for k, x in s["holdings"].items())
-                qty = buy_qty(price, s["cash"], total, m["fee_buy"], p)
+                qty = buy_qty(price, s["cash"], m["fee_buy"], p)
                 if qty >= 1:
                     trade(mk, s, "매수", sym, qty, price, f"1분봉 RSI {r_now:.0f} 반등 + 오늘 평균 체결가 {money(m, vwap)} 위",
                           names.get(sym), acct=acct)
@@ -351,7 +355,7 @@ def scalp_decide(mk, s, bars, prices, names, now_wall, p=SCALP, acct="_scalp"):
                     sk = s.setdefault("skipped", [])
                     if not any(x["코드"] == sym and x["시간"][:10] == kst_str()[:10] for x in sk):
                         sk.append({"시간": kst_str(), "종목": names.get(sym, short(m, sym)), "코드": sym,
-                                   "가격": price, "쓸 수 있는 돈": min(s["cash"], total * p["max_weight"])})
+                                   "가격": price, "쓸 수 있는 돈": spend_limit(s["cash"], p)})
                         del sk[:-50]
     s["last_prices"] = {k: prices[k] for k in s["holdings"] if k in prices}   # 페이지·요약이 지금 가격으로 계산
     total = s["cash"] + sum(x["qty"] * prices.get(k, x["entry"]) for k, x in s["holdings"].items())
@@ -564,15 +568,14 @@ def decide(mk, acct, s, ind, prices, names, no_data):
                 trade(mk, s, "매도", sym, n, price,
                       f"{why} (산 가격 {money(m, h['entry'])} → {price / h['entry'] * 100 - 100:+.1f}%)", acct=acct)
         elif sym not in sold_today and should_buy(price, ma_v, rsi_v, r):
-            total = s["cash"] + sum(x["qty"] * prices.get(k, x["entry"]) for k, x in s["holdings"].items())
-            qty = buy_qty(price, s["cash"], total, m["fee_buy"], r)
+            qty = buy_qty(price, s["cash"], m["fee_buy"], r)
             if qty >= 1:
                 trade(mk, s, "매수", sym, qty, price, f"{r['ma']}일 평균 {money(m, ma_v)} 위 + RSI {rsi_v:.0f}",
                       names.get(sym), acct=acct)
             else:   # 살 때가 왔는데 1주 값이 한 번에 쓸 수 있는 돈(또는 현금)보다 비쌈 — 하루 한 번만 기록
                 sk = s.setdefault("skipped", [])
                 if not any(x["코드"] == sym and x["시간"][:10] == kst_str()[:10] for x in sk):
-                    limit = min(s["cash"], total * r["max_weight"])
+                    limit = spend_limit(s["cash"], r)
                     sk.append({"시간": kst_str(), "종목": names.get(sym, short(m, sym)), "코드": sym,
                                "가격": price, "쓸 수 있는 돈": limit})
                     del sk[:-50]
@@ -860,8 +863,7 @@ def backtest(mk, years=5, r=None, tickers=None):
                         h["cost"] -= part_cost
                         h["half_done"] = True
             elif should_buy(p, ma_v, rsi_v, r):
-                total = cash + sum(h["qty"] * closes.at[d, k] for k, h in hold.items())
-                qty = buy_qty(p, cash, total, m["fee_buy"], r)
+                qty = buy_qty(p, cash, m["fee_buy"], r)
                 if qty >= 1:
                     cost = qty * p * (1 + m["fee_buy"])
                     cash -= cost
