@@ -1,952 +1,82 @@
 {
  "date": "2026-12-30",
- "made": "2026-12-30 23:28",
- "ts": 1798640882.9011638,
+ "made": "2026-12-30 23:39",
+ "ts": 1798641543.1657481,
  "list": [
   {
-   "sym": "SPY",
-   "value": 24078164821.728516,
-   "name": "SPY"
-  },
-  {
-   "sym": "MU",
-   "value": 20268351367.65,
-   "name": "MU"
-  },
-  {
    "sym": "NVDA",
-   "value": 18904280241.710003,
+   "value": 2029434746.9399998,
    "name": "NVDA"
   },
   {
-   "sym": "QQQ",
-   "value": 16819689317.675781,
-   "name": "QQQ"
+   "sym": "MU",
+   "value": 1957902246.03,
+   "name": "MU"
   },
   {
    "sym": "ANT",
-   "value": 16663844359.04,
+   "value": 1635257015.0400002,
    "name": "ANT"
   },
   {
+   "sym": "QQQ",
+   "value": 1355193679.5043335,
+   "name": "QQQ"
+  },
+  {
+   "sym": "SPY",
+   "value": 1188301615.8504639,
+   "name": "SPY"
+  },
+  {
    "sym": "SPCX",
-   "value": 13091761903.5,
+   "value": 888334928.58,
    "name": "SPCX"
   },
   {
-   "sym": "AAPL",
-   "value": 7058318461.2,
-   "name": "AAPL"
-  },
-  {
-   "sym": "GOOGL",
-   "value": 6454430567.2,
-   "name": "GOOGL"
-  },
-  {
    "sym": "SNDK",
-   "value": 6002988521.88,
+   "value": 824727162.87,
    "name": "SNDK"
   },
   {
    "sym": "TSLA",
-   "value": 5977172887.68,
+   "value": 793668399.9499999,
    "name": "TSLA"
   },
   {
-   "sym": "META",
-   "value": 5545979942.76,
-   "name": "META"
-  },
-  {
-   "sym": "MSFT",
-   "value": 5411709033.759999,
-   "name": "MSFT"
-  },
-  {
-   "sym": "AVGO",
-   "value": 5254516408.68,
-   "name": "AVGO"
-  },
-  {
    "sym": "AMD",
-   "value": 5170956923.15,
+   "value": 675607732.8000001,
    "name": "AMD"
   },
   {
-   "sym": "AMZN",
-   "value": 5115314116.89,
-   "name": "AMZN"
+   "sym": "META",
+   "value": 583502867.75,
+   "name": "META"
   },
   {
-   "sym": "VOO",
-   "value": 4254398667.3095703,
-   "name": "VOO"
-  },
-  {
-   "sym": "GOOG",
-   "value": 3794179331.25,
-   "name": "GOOG"
-  },
-  {
-   "sym": "IWM",
-   "value": 3749980671.1120605,
-   "name": "IWM"
-  },
-  {
-   "sym": "INTC",
-   "value": 3382363037.5,
-   "name": "INTC"
-  },
-  {
-   "sym": "IVV",
-   "value": 3154091506.4208984,
-   "name": "IVV"
-  },
-  {
-   "sym": "CSCO",
-   "value": 2832844354.6499996,
-   "name": "CSCO"
-  },
-  {
-   "sym": "TSM",
-   "value": 2746355262.91,
-   "name": "TSM"
+   "sym": "AVGO",
+   "value": 579669237.0,
+   "name": "AVGO"
   },
   {
    "sym": "PANW",
-   "value": 2668508528.7,
+   "value": 507030240.4200001,
    "name": "PANW"
   },
   {
-   "sym": "ORCL",
-   "value": 2425296309.6,
-   "name": "ORCL"
+   "sym": "GOOGL",
+   "value": 457103107.95500004,
+   "name": "GOOGL"
   },
   {
    "sym": "PLTR",
-   "value": 2363753654.01,
+   "value": 411012435.13,
    "name": "PLTR"
   },
   {
-   "sym": "IONQ",
-   "value": 2145355848.9999998,
-   "name": "IONQ"
-  },
-  {
-   "sym": "SOXX",
-   "value": 2144900298.7060547,
-   "name": "SOXX"
-  },
-  {
-   "sym": "MRNA",
-   "value": 2102694519.0,
-   "name": "MRNA"
-  },
-  {
-   "sym": "NFLX",
-   "value": 2059982134.98,
-   "name": "NFLX"
-  },
-  {
-   "sym": "SKHY",
-   "value": 2055519138.3999999,
-   "name": "SKHY"
-  },
-  {
-   "sym": "CRWV",
-   "value": 1968260529.0,
-   "name": "CRWV"
-  },
-  {
-   "sym": "LLY",
-   "value": 1936703680.5900002,
-   "name": "LLY"
-  },
-  {
-   "sym": "SMH",
-   "value": 1922649894.7143555,
-   "name": "SMH"
-  },
-  {
-   "sym": "XLE",
-   "value": 1909986302.4719238,
-   "name": "XLE"
-  },
-  {
-   "sym": "MRVL",
-   "value": 1830563661.2,
-   "name": "MRVL"
-  },
-  {
-   "sym": "V",
-   "value": 1816308433.7,
-   "name": "V"
-  },
-  {
-   "sym": "LITE",
-   "value": 1803332171.57,
-   "name": "LITE"
-  },
-  {
-   "sym": "MA",
-   "value": 1655284336.9799998,
-   "name": "MA"
-  },
-  {
-   "sym": "CRWD",
-   "value": 1634385684.12,
-   "name": "CRWD"
-  },
-  {
-   "sym": "JPM",
-   "value": 1623665255.19,
-   "name": "JPM"
-  },
-  {
-   "sym": "XOM",
-   "value": 1618210287.0,
-   "name": "XOM"
-  },
-  {
-   "sym": "STX",
-   "value": 1616268993.72,
-   "name": "STX"
-  },
-  {
-   "sym": "MSTR",
-   "value": 1553793935.25,
-   "name": "MSTR"
-  },
-  {
-   "sym": "WMT",
-   "value": 1489152552.66,
-   "name": "WMT"
-  },
-  {
-   "sym": "BE",
-   "value": 1486981350.1299999,
-   "name": "BE"
-  },
-  {
-   "sym": "GEV",
-   "value": 1465217926.4199998,
-   "name": "GEV"
-  },
-  {
-   "sym": "LRCX",
-   "value": 1446689227.1,
-   "name": "LRCX"
-  },
-  {
-   "sym": "AMAT",
-   "value": 1393845456.24,
-   "name": "AMAT"
-  },
-  {
-   "sym": "APP",
-   "value": 1385590115.26,
-   "name": "APP"
-  },
-  {
-   "sym": "BRK-B",
-   "value": 1344975237.12,
-   "name": "BRK-B"
-  },
-  {
-   "sym": "VTI",
-   "value": 1320881747.5585938,
-   "name": "VTI"
-  },
-  {
-   "sym": "KO",
-   "value": 1240029263.0,
-   "name": "KO"
-  },
-  {
-   "sym": "WDC",
-   "value": 1233891625.44,
-   "name": "WDC"
-  },
-  {
-   "sym": "UBER",
-   "value": 1232776671.48,
-   "name": "UBER"
-  },
-  {
-   "sym": "COST",
-   "value": 1227699331.23,
-   "name": "COST"
-  },
-  {
-   "sym": "CVX",
-   "value": 1227062581.47,
-   "name": "CVX"
-  },
-  {
-   "sym": "UNH",
-   "value": 1210934500.65,
-   "name": "UNH"
-  },
-  {
-   "sym": "DELL",
-   "value": 1183500571.26,
-   "name": "DELL"
-  },
-  {
-   "sym": "ASML",
-   "value": 1152267345.76,
-   "name": "ASML"
-  },
-  {
-   "sym": "JNJ",
-   "value": 1151719380.0,
-   "name": "JNJ"
-  },
-  {
-   "sym": "EFA",
-   "value": 1148670197.5448608,
-   "name": "EFA"
-  },
-  {
-   "sym": "ANET",
-   "value": 1143439000.96,
-   "name": "ANET"
-  },
-  {
-   "sym": "RSP",
-   "value": 1138223443.5668945,
-   "name": "RSP"
-  },
-  {
-   "sym": "USAR",
-   "value": 1088032955.8,
-   "name": "USAR"
-  },
-  {
-   "sym": "XLK",
-   "value": 1071504179.6630859,
-   "name": "XLK"
-  },
-  {
-   "sym": "GE",
-   "value": 1061576681.1600001,
-   "name": "GE"
-  },
-  {
-   "sym": "GS",
-   "value": 1037263797.5,
-   "name": "GS"
-  },
-  {
-   "sym": "NOW",
-   "value": 1004613798.0,
-   "name": "NOW"
-  },
-  {
-   "sym": "NBIS",
-   "value": 989142821.58,
-   "name": "NBIS"
-  },
-  {
-   "sym": "HD",
-   "value": 984405076.2,
-   "name": "HD"
-  },
-  {
-   "sym": "XLV",
-   "value": 977145561.1038208,
-   "name": "XLV"
-  },
-  {
-   "sym": "HOOD",
-   "value": 945743619.8999999,
-   "name": "HOOD"
-  },
-  {
-   "sym": "EEM",
-   "value": 935619517.4503326,
-   "name": "EEM"
-  },
-  {
-   "sym": "CRM",
-   "value": 933380290.4499999,
-   "name": "CRM"
-  },
-  {
-   "sym": "IREN",
-   "value": 932265205.76,
-   "name": "IREN"
-  },
-  {
-   "sym": "MRK",
-   "value": 916660097.2800001,
-   "name": "MRK"
-  },
-  {
-   "sym": "SHOP",
-   "value": 899490177.92,
-   "name": "SHOP"
-  },
-  {
-   "sym": "FTNT",
-   "value": 890223101.13,
-   "name": "FTNT"
-  },
-  {
-   "sym": "TXN",
-   "value": 863047235.4,
-   "name": "TXN"
-  },
-  {
-   "sym": "BAC",
-   "value": 836188159.9499999,
-   "name": "BAC"
-  },
-  {
-   "sym": "CEG",
-   "value": 832662192.78,
-   "name": "CEG"
-  },
-  {
-   "sym": "XLF",
-   "value": 831367204.1320801,
-   "name": "XLF"
-  },
-  {
-   "sym": "MP",
-   "value": 828025660.2800001,
-   "name": "MP"
-  },
-  {
-   "sym": "BA",
-   "value": 822747093.2,
-   "name": "BA"
-  },
-  {
-   "sym": "CVNA",
-   "value": 813503186.88,
-   "name": "CVNA"
-  },
-  {
-   "sym": "DIA",
-   "value": 812982040.3015137,
-   "name": "DIA"
-  },
-  {
-   "sym": "SNOW",
-   "value": 797344679.74,
-   "name": "SNOW"
-  },
-  {
-   "sym": "NET",
-   "value": 794851016.96,
-   "name": "NET"
-  },
-  {
-   "sym": "KLAC",
-   "value": 784995222.33,
-   "name": "KLAC"
-  },
-  {
-   "sym": "GILD",
-   "value": 770099700.5899999,
-   "name": "GILD"
-  },
-  {
-   "sym": "COHR",
-   "value": 756002059.8,
-   "name": "COHR"
-  },
-  {
-   "sym": "CAT",
-   "value": 742828144.0,
-   "name": "CAT"
-  },
-  {
-   "sym": "PEP",
-   "value": 728035904.75,
-   "name": "PEP"
-  },
-  {
-   "sym": "WELL",
-   "value": 725743800.4399999,
-   "name": "WELL"
-  },
-  {
-   "sym": "BABA",
-   "value": 724805449.6,
-   "name": "BABA"
-  },
-  {
-   "sym": "VLO",
-   "value": 720596648.8399999,
-   "name": "VLO"
-  },
-  {
-   "sym": "IBM",
-   "value": 714128350.79,
-   "name": "IBM"
-  },
-  {
-   "sym": "ADI",
-   "value": 710927051.04,
-   "name": "ADI"
-  },
-  {
-   "sym": "ABBV",
-   "value": 695813484.8000001,
-   "name": "ABBV"
-  },
-  {
-   "sym": "RKLB",
-   "value": 686811394.11,
-   "name": "RKLB"
-  },
-  {
-   "sym": "RTX",
-   "value": 680675498.24,
-   "name": "RTX"
-  },
-  {
-   "sym": "XBI",
-   "value": 676358485.3363037,
-   "name": "XBI"
-  },
-  {
-   "sym": "TMO",
-   "value": 671105072.9499999,
-   "name": "TMO"
-  },
-  {
-   "sym": "ISRG",
-   "value": 670064541.82,
-   "name": "ISRG"
-  },
-  {
-   "sym": "QCOM",
-   "value": 668298578.4000001,
-   "name": "QCOM"
-  },
-  {
-   "sym": "COP",
-   "value": 666607921.32,
-   "name": "COP"
-  },
-  {
-   "sym": "DIS",
-   "value": 666383444.5,
-   "name": "DIS"
-  },
-  {
-   "sym": "MS",
-   "value": 664400125.87,
-   "name": "MS"
-  },
-  {
-   "sym": "SYK",
-   "value": 654014943.9200001,
-   "name": "SYK"
-  },
-  {
-   "sym": "OKTA",
-   "value": 651203437.5,
-   "name": "OKTA"
-  },
-  {
-   "sym": "AMGN",
-   "value": 641260900.2099999,
-   "name": "AMGN"
-  },
-  {
-   "sym": "ADBE",
-   "value": 634801164.4,
-   "name": "ADBE"
-  },
-  {
-   "sym": "XLI",
-   "value": 632799913.269043,
-   "name": "XLI"
-  },
-  {
-   "sym": "PG",
-   "value": 618616046.38,
-   "name": "PG"
-  },
-  {
-   "sym": "LSCC",
-   "value": 615655428.0799999,
-   "name": "LSCC"
-  },
-  {
-   "sym": "WFC",
-   "value": 598809494.88,
-   "name": "WFC"
-  },
-  {
-   "sym": "XEL",
-   "value": 594051486.7,
-   "name": "XEL"
-  },
-  {
-   "sym": "NXPI",
-   "value": 591805486.64,
-   "name": "NXPI"
-  },
-  {
-   "sym": "COIN",
-   "value": 591625983.6,
-   "name": "COIN"
-  },
-  {
-   "sym": "TER",
-   "value": 588080532.92,
-   "name": "TER"
-  },
-  {
-   "sym": "AXP",
-   "value": 583289701.28,
-   "name": "AXP"
-  },
-  {
-   "sym": "MCD",
-   "value": 576981108.1999999,
-   "name": "MCD"
-  },
-  {
-   "sym": "KRE",
-   "value": 576132062.8738403,
-   "name": "KRE"
-  },
-  {
-   "sym": "VZ",
-   "value": 571634196.0,
-   "name": "VZ"
-  },
-  {
-   "sym": "EWZ",
-   "value": 570793300.0,
-   "name": "EWZ"
-  },
-  {
-   "sym": "CMCSA",
-   "value": 570095837.22,
-   "name": "CMCSA"
-  },
-  {
-   "sym": "ALAB",
-   "value": 568380169.0,
-   "name": "ALAB"
-  },
-  {
-   "sym": "NKE",
-   "value": 564738478.98,
-   "name": "NKE"
-  },
-  {
-   "sym": "XLC",
-   "value": 560666633.7776184,
-   "name": "XLC"
-  },
-  {
-   "sym": "RBRK",
-   "value": 559810248.0999999,
-   "name": "RBRK"
-  },
-  {
-   "sym": "RDDT",
-   "value": 557755148.76,
-   "name": "RDDT"
-  },
-  {
-   "sym": "MDLN",
-   "value": 547041740.28,
-   "name": "MDLN"
-  },
-  {
-   "sym": "REGN",
-   "value": 546603141.15,
-   "name": "REGN"
-  },
-  {
-   "sym": "MPWR",
-   "value": 544452595.28,
-   "name": "MPWR"
-  },
-  {
-   "sym": "APH",
-   "value": 544238192.3,
-   "name": "APH"
-  },
-  {
-   "sym": "MPC",
-   "value": 543340802.76,
-   "name": "MPC"
-  },
-  {
-   "sym": "FXI",
-   "value": 541574630.1132202,
-   "name": "FXI"
-  },
-  {
-   "sym": "CBRS",
-   "value": 540176660.9599999,
-   "name": "CBRS"
-  },
-  {
-   "sym": "C",
-   "value": 537419571.84,
-   "name": "C"
-  },
-  {
-   "sym": "INTU",
-   "value": 536092403.35,
-   "name": "INTU"
-  },
-  {
-   "sym": "T",
-   "value": 533925641.94,
-   "name": "T"
-  },
-  {
-   "sym": "BKNG",
-   "value": 528741742.77,
-   "name": "BKNG"
-  },
-  {
-   "sym": "SOFI",
-   "value": 525890878.38,
-   "name": "SOFI"
-  },
-  {
-   "sym": "XLP",
-   "value": 523597839.466095,
-   "name": "XLP"
-  },
-  {
-   "sym": "ARM",
-   "value": 512713975.02,
-   "name": "ARM"
-  },
-  {
-   "sym": "NEE",
-   "value": 510250677.75000006,
-   "name": "NEE"
-  },
-  {
-   "sym": "SPOT",
-   "value": 503316192.28,
-   "name": "SPOT"
-  },
-  {
-   "sym": "HCA",
-   "value": 502154101.54,
-   "name": "HCA"
-  },
-  {
-   "sym": "PFE",
-   "value": 501851790.3,
-   "name": "PFE"
-  },
-  {
-   "sym": "BLK",
-   "value": 497905844.04,
-   "name": "BLK"
-  },
-  {
-   "sym": "FLEX",
-   "value": 494177341.5,
-   "name": "FLEX"
-  },
-  {
-   "sym": "CRDO",
-   "value": 493321222.66,
-   "name": "CRDO"
-  },
-  {
-   "sym": "VRT",
-   "value": 490817906.7,
-   "name": "VRT"
-  },
-  {
-   "sym": "XLU",
-   "value": 486677992.70362854,
-   "name": "XLU"
-  },
-  {
-   "sym": "BMY",
-   "value": 480777522.33,
-   "name": "BMY"
-  },
-  {
-   "sym": "SNPS",
-   "value": 478996566.72,
-   "name": "SNPS"
-  },
-  {
-   "sym": "TPR",
-   "value": 477315401.40000004,
-   "name": "TPR"
-  },
-  {
-   "sym": "ACN",
-   "value": 476236196.2,
-   "name": "ACN"
-  },
-  {
-   "sym": "SBUX",
-   "value": 475074974.52,
-   "name": "SBUX"
-  },
-  {
-   "sym": "ABT",
-   "value": 473401584.18,
-   "name": "ABT"
-  },
-  {
-   "sym": "XLY",
-   "value": 473016840.68603516,
-   "name": "XLY"
-  },
-  {
-   "sym": "PGR",
-   "value": 472401003.27000004,
-   "name": "PGR"
-  },
-  {
-   "sym": "AKAM",
-   "value": 466444186.0,
-   "name": "AKAM"
-  },
-  {
-   "sym": "DHR",
-   "value": 466047933.12,
-   "name": "DHR"
-  },
-  {
-   "sym": "BSX",
-   "value": 465433387.18,
-   "name": "BSX"
-  },
-  {
-   "sym": "PSX",
-   "value": 463961279.15000004,
-   "name": "PSX"
-  },
-  {
-   "sym": "SPGI",
-   "value": 461979932.25,
-   "name": "SPGI"
-  },
-  {
-   "sym": "INSM",
-   "value": 457631246.16,
-   "name": "INSM"
-  },
-  {
-   "sym": "KMB",
-   "value": 457418033.58,
-   "name": "KMB"
-  },
-  {
-   "sym": "PM",
-   "value": 453827796.57,
-   "name": "PM"
-  },
-  {
-   "sym": "LOW",
-   "value": 452775400.0,
-   "name": "LOW"
-  },
-  {
-   "sym": "UNP",
-   "value": 451040792.81000006,
-   "name": "UNP"
-  },
-  {
-   "sym": "MCHP",
-   "value": 446398672.75000006,
-   "name": "MCHP"
-  },
-  {
-   "sym": "TGT",
-   "value": 440307371.28000003,
-   "name": "TGT"
-  },
-  {
-   "sym": "ETN",
-   "value": 439927785.20000005,
-   "name": "ETN"
-  },
-  {
-   "sym": "CVS",
-   "value": 433773667.74,
-   "name": "CVS"
-  },
-  {
-   "sym": "RSG",
-   "value": 432265479.36,
-   "name": "RSG"
-  },
-  {
-   "sym": "LIN",
-   "value": 429527272.56,
-   "name": "LIN"
-  },
-  {
-   "sym": "MELI",
-   "value": 427875091.76,
-   "name": "MELI"
-  },
-  {
-   "sym": "TJX",
-   "value": 423853278.42,
-   "name": "TJX"
-  },
-  {
-   "sym": "CAH",
-   "value": 420084701.40000004,
-   "name": "CAH"
-  },
-  {
-   "sym": "NU",
-   "value": 418888931.58,
-   "name": "NU"
-  },
-  {
-   "sym": "RBLX",
-   "value": 416827612.3,
-   "name": "RBLX"
-  },
-  {
-   "sym": "U",
-   "value": 415190799.92,
-   "name": "U"
-  },
-  {
-   "sym": "ASTS",
-   "value": 414062877.81,
-   "name": "ASTS"
-  },
-  {
-   "sym": "MCK",
-   "value": 412905841.91999996,
-   "name": "MCK"
-  },
-  {
-   "sym": "SMCI",
-   "value": 412654714.44,
-   "name": "SMCI"
-  },
-  {
-   "sym": "CDNS",
-   "value": 407891804.46,
-   "name": "CDNS"
-  },
-  {
-   "sym": "NTSK",
-   "value": 401259166.74,
-   "name": "NTSK"
+   "sym": "AAPL",
+   "value": 402963345.27,
+   "name": "AAPL"
   },
   {
    "sym": "VRNS",
@@ -954,54 +84,924 @@
    "name": "VRNS"
   },
   {
-   "sym": "DG",
-   "value": 399135949.35,
-   "name": "DG"
+   "sym": "CRWD",
+   "value": 398002744.425,
+   "name": "CRWD"
   },
   {
-   "sym": "MO",
-   "value": 397170814.08,
-   "name": "MO"
+   "sym": "VOO",
+   "value": 383738135.0661621,
+   "name": "VOO"
   },
   {
-   "sym": "CCL",
-   "value": 393645561.6,
-   "name": "CCL"
+   "sym": "AMZN",
+   "value": 366377291.88,
+   "name": "AMZN"
   },
   {
-   "sym": "GLW",
-   "value": 392355986.46999997,
-   "name": "GLW"
+   "sym": "GOOG",
+   "value": 342390953.52000004,
+   "name": "GOOG"
   },
   {
-   "sym": "CME",
-   "value": 391651579.86,
-   "name": "CME"
+   "sym": "TSM",
+   "value": 319460048.1058,
+   "name": "TSM"
+  },
+  {
+   "sym": "INTC",
+   "value": 286281591.42,
+   "name": "INTC"
+  },
+  {
+   "sym": "SKHY",
+   "value": 284278566.0,
+   "name": "SKHY"
+  },
+  {
+   "sym": "MSFT",
+   "value": 281762244.95,
+   "name": "MSFT"
+  },
+  {
+   "sym": "IONQ",
+   "value": 273559999.56,
+   "name": "IONQ"
+  },
+  {
+   "sym": "CLUS",
+   "value": 259838600.0,
+   "name": "CLUS"
+  },
+  {
+   "sym": "IWM",
+   "value": 246335950.0,
+   "name": "IWM"
+  },
+  {
+   "sym": "NET",
+   "value": 220591182.07999998,
+   "name": "NET"
+  },
+  {
+   "sym": "OKTA",
+   "value": 202194685.0,
+   "name": "OKTA"
+  },
+  {
+   "sym": "SOXX",
+   "value": 201690919.84521484,
+   "name": "SOXX"
+  },
+  {
+   "sym": "MRNA",
+   "value": 199887592.97,
+   "name": "MRNA"
+  },
+  {
+   "sym": "MSTR",
+   "value": 198500889.23999998,
+   "name": "MSTR"
+  },
+  {
+   "sym": "IVV",
+   "value": 196385663.76049805,
+   "name": "IVV"
+  },
+  {
+   "sym": "XLE",
+   "value": 184238676.24926758,
+   "name": "XLE"
+  },
+  {
+   "sym": "BEPC",
+   "value": 179344852.44000003,
+   "name": "BEPC"
+  },
+  {
+   "sym": "CSCO",
+   "value": 166543907.84,
+   "name": "CSCO"
+  },
+  {
+   "sym": "MRVL",
+   "value": 153145779.25,
+   "name": "MRVL"
+  },
+  {
+   "sym": "SMH",
+   "value": 148903795.00167847,
+   "name": "SMH"
+  },
+  {
+   "sym": "ORCL",
+   "value": 144565540.16,
+   "name": "ORCL"
+  },
+  {
+   "sym": "CRWV",
+   "value": 141805171.2,
+   "name": "CRWV"
+  },
+  {
+   "sym": "BE",
+   "value": 139514023.194,
+   "name": "BE"
+  },
+  {
+   "sym": "IREN",
+   "value": 132983876.22,
+   "name": "IREN"
+  },
+  {
+   "sym": "ABT",
+   "value": 132459267.6,
+   "name": "ABT"
+  },
+  {
+   "sym": "DELL",
+   "value": 126005186.58000001,
+   "name": "DELL"
+  },
+  {
+   "sym": "BABA",
+   "value": 119921601.69000001,
+   "name": "BABA"
+  },
+  {
+   "sym": "FTNT",
+   "value": 119779901.28,
+   "name": "FTNT"
+  },
+  {
+   "sym": "GEV",
+   "value": 111494486.56,
+   "name": "GEV"
+  },
+  {
+   "sym": "RBRK",
+   "value": 109474753.995,
+   "name": "RBRK"
+  },
+  {
+   "sym": "NBIS",
+   "value": 101942145.8,
+   "name": "NBIS"
+  },
+  {
+   "sym": "NFLX",
+   "value": 100325666.06,
+   "name": "NFLX"
+  },
+  {
+   "sym": "S",
+   "value": 97977816.965,
+   "name": "S"
+  },
+  {
+   "sym": "BRK-B",
+   "value": 96116438.928,
+   "name": "BRK-B"
+  },
+  {
+   "sym": "USAR",
+   "value": 94976391.828,
+   "name": "USAR"
+  },
+  {
+   "sym": "LLY",
+   "value": 90897133.0,
+   "name": "LLY"
+  },
+  {
+   "sym": "AKAM",
+   "value": 90885423.8,
+   "name": "AKAM"
+  },
+  {
+   "sym": "VTI",
+   "value": 89967750.97058105,
+   "name": "VTI"
+  },
+  {
+   "sym": "BB",
+   "value": 87490418.4,
+   "name": "BB"
+  },
+  {
+   "sym": "SUNB",
+   "value": 85655862.57800001,
+   "name": "SUNB"
+  },
+  {
+   "sym": "DIA",
+   "value": 84003851.1340332,
+   "name": "DIA"
+  },
+  {
+   "sym": "ASML",
+   "value": 77797065.36999999,
+   "name": "ASML"
+  },
+  {
+   "sym": "XLV",
+   "value": 74678825.57391357,
+   "name": "XLV"
+  },
+  {
+   "sym": "SNOW",
+   "value": 72403640.01,
+   "name": "SNOW"
+  },
+  {
+   "sym": "AMAT",
+   "value": 72174587.5,
+   "name": "AMAT"
+  },
+  {
+   "sym": "RSP",
+   "value": 68241179.47425842,
+   "name": "RSP"
+  },
+  {
+   "sym": "RKLB",
+   "value": 68215090.17,
+   "name": "RKLB"
+  },
+  {
+   "sym": "UBER",
+   "value": 67971408.27,
+   "name": "UBER"
+  },
+  {
+   "sym": "ZS",
+   "value": 67513815.3594,
+   "name": "ZS"
+  },
+  {
+   "sym": "STX",
+   "value": 67161833.97,
+   "name": "STX"
+  },
+  {
+   "sym": "KO",
+   "value": 65625201.88,
+   "name": "KO"
+  },
+  {
+   "sym": "COHR",
+   "value": 63176492.9,
+   "name": "COHR"
   },
   {
    "sym": "BMNR",
-   "value": 388317391.5,
+   "value": 63084283.563,
    "name": "BMNR"
   },
   {
+   "sym": "NOW",
+   "value": 61000530.839999996,
+   "name": "NOW"
+  },
+  {
+   "sym": "ASTS",
+   "value": 60840452.050000004,
+   "name": "ASTS"
+  },
+  {
+   "sym": "LITE",
+   "value": 59066964.42,
+   "name": "LITE"
+  },
+  {
+   "sym": "COIN",
+   "value": 56843808.0,
+   "name": "COIN"
+  },
+  {
+   "sym": "HOOD",
+   "value": 56673371.300000004,
+   "name": "HOOD"
+  },
+  {
+   "sym": "NTSK",
+   "value": 56626269.5616,
+   "name": "NTSK"
+  },
+  {
+   "sym": "XLK",
+   "value": 56097151.614990234,
+   "name": "XLK"
+  },
+  {
+   "sym": "LRCX",
+   "value": 56011603.2,
+   "name": "LRCX"
+  },
+  {
+   "sym": "WDC",
+   "value": 55877938.18,
+   "name": "WDC"
+  },
+  {
+   "sym": "NATL",
+   "value": 54508041.36,
+   "name": "NATL"
+  },
+  {
+   "sym": "V",
+   "value": 53820430.720000006,
+   "name": "V"
+  },
+  {
+   "sym": "CRDO",
+   "value": 52655299.83,
+   "name": "CRDO"
+  },
+  {
+   "sym": "JPM",
+   "value": 52477986.87,
+   "name": "JPM"
+  },
+  {
+   "sym": "CRM",
+   "value": 51572933.58,
+   "name": "CRM"
+  },
+  {
+   "sym": "MP",
+   "value": 51113849.52,
+   "name": "MP"
+  },
+  {
+   "sym": "SHOP",
+   "value": 48110279.68,
+   "name": "SHOP"
+  },
+  {
+   "sym": "LSCC",
+   "value": 47630619.04,
+   "name": "LSCC"
+  },
+  {
+   "sym": "ANET",
+   "value": 47099279.76,
+   "name": "ANET"
+  },
+  {
+   "sym": "XLI",
+   "value": 46337287.62799072,
+   "name": "XLI"
+  },
+  {
+   "sym": "APP",
+   "value": 44331874.45,
+   "name": "APP"
+  },
+  {
+   "sym": "XBI",
+   "value": 44091641.43161011,
+   "name": "XBI"
+  },
+  {
+   "sym": "NRG",
+   "value": 43635489.6,
+   "name": "NRG"
+  },
+  {
+   "sym": "XLF",
+   "value": 43448261.29337311,
+   "name": "XLF"
+  },
+  {
+   "sym": "CVX",
+   "value": 41814944.29,
+   "name": "CVX"
+  },
+  {
+   "sym": "BA",
+   "value": 41015864.12,
+   "name": "BA"
+  },
+  {
+   "sym": "EEM",
+   "value": 40425310.05670166,
+   "name": "EEM"
+  },
+  {
+   "sym": "COST",
+   "value": 39991258.76,
+   "name": "COST"
+  },
+  {
+   "sym": "XOM",
+   "value": 39893679.0,
+   "name": "XOM"
+  },
+  {
+   "sym": "HD",
+   "value": 39059062.64,
+   "name": "HD"
+  },
+  {
+   "sym": "EFA",
+   "value": 38458097.65612793,
+   "name": "EFA"
+  },
+  {
+   "sym": "RGTI",
+   "value": 37671105.29,
+   "name": "RGTI"
+  },
+  {
+   "sym": "CRCL",
+   "value": 37445903.58,
+   "name": "CRCL"
+  },
+  {
+   "sym": "XLY",
+   "value": 37330733.412094116,
+   "name": "XLY"
+  },
+  {
+   "sym": "GS",
+   "value": 37142921.1469,
+   "name": "GS"
+  },
+  {
+   "sym": "MA",
+   "value": 36787919.07,
+   "name": "MA"
+  },
+  {
+   "sym": "WFC",
+   "value": 36691927.03,
+   "name": "WFC"
+  },
+  {
+   "sym": "WMT",
+   "value": 35978127.9,
+   "name": "WMT"
+  },
+  {
+   "sym": "XLB",
+   "value": 35068379.03097534,
+   "name": "XLB"
+  },
+  {
+   "sym": "SOFI",
+   "value": 34598907.8302,
+   "name": "SOFI"
+  },
+  {
+   "sym": "UAL",
+   "value": 34560983.52,
+   "name": "UAL"
+  },
+  {
+   "sym": "KRE",
+   "value": 33267341.386241913,
+   "name": "KRE"
+  },
+  {
+   "sym": "BAC",
+   "value": 33187367.639999997,
+   "name": "BAC"
+  },
+  {
    "sym": "WULF",
-   "value": 386376295.78999996,
+   "value": 33074432.895000003,
    "name": "WULF"
   },
   {
+   "sym": "CAT",
+   "value": 32091018.75,
+   "name": "CAT"
+  },
+  {
+   "sym": "JNJ",
+   "value": 31545088.099999998,
+   "name": "JNJ"
+  },
+  {
+   "sym": "XLU",
+   "value": 31468253.275966644,
+   "name": "XLU"
+  },
+  {
+   "sym": "CBRS",
+   "value": 31368697.2,
+   "name": "CBRS"
+  },
+  {
+   "sym": "REGN",
+   "value": 31182744.4,
+   "name": "REGN"
+  },
+  {
+   "sym": "ABBV",
+   "value": 30981214.825,
+   "name": "ABBV"
+  },
+  {
+   "sym": "PFE",
+   "value": 30656520.33,
+   "name": "PFE"
+  },
+  {
+   "sym": "ALAB",
+   "value": 30412253.34,
+   "name": "ALAB"
+  },
+  {
+   "sym": "IBM",
+   "value": 29660915.04,
+   "name": "IBM"
+  },
+  {
+   "sym": "CDNS",
+   "value": 28128270.185,
+   "name": "CDNS"
+  },
+  {
+   "sym": "INTU",
+   "value": 27255090.03,
+   "name": "INTU"
+  },
+  {
+   "sym": "XLP",
+   "value": 27045530.390319824,
+   "name": "XLP"
+  },
+  {
+   "sym": "PG",
+   "value": 26987283.84,
+   "name": "PG"
+  },
+  {
+   "sym": "NEM",
+   "value": 26953315.83,
+   "name": "NEM"
+  },
+  {
+   "sym": "GLW",
+   "value": 26388555.080000002,
+   "name": "GLW"
+  },
+  {
+   "sym": "NKE",
+   "value": 26213046.319999997,
+   "name": "NKE"
+  },
+  {
+   "sym": "DDOG",
+   "value": 26191731.07,
+   "name": "DDOG"
+  },
+  {
+   "sym": "AAL",
+   "value": 25985074.0365,
+   "name": "AAL"
+  },
+  {
+   "sym": "XLRE",
+   "value": 25719303.90776062,
+   "name": "XLRE"
+  },
+  {
+   "sym": "ARM",
+   "value": 25653388.75,
+   "name": "ARM"
+  },
+  {
+   "sym": "TXN",
+   "value": 25511137.700000003,
+   "name": "TXN"
+  },
+  {
+   "sym": "ADBE",
+   "value": 25299104.0,
+   "name": "ADBE"
+  },
+  {
+   "sym": "MELI",
+   "value": 25034791.275000002,
+   "name": "MELI"
+  },
+  {
+   "sym": "SMCI",
+   "value": 25011341.25,
+   "name": "SMCI"
+  },
+  {
+   "sym": "C",
+   "value": 24038455.0,
+   "name": "C"
+  },
+  {
+   "sym": "UNH",
+   "value": 24007335.115,
+   "name": "UNH"
+  },
+  {
+   "sym": "MRK",
+   "value": 23978475.625,
+   "name": "MRK"
+  },
+  {
+   "sym": "GE",
+   "value": 23958305.01,
+   "name": "GE"
+  },
+  {
+   "sym": "QCOM",
+   "value": 23588188.2,
+   "name": "QCOM"
+  },
+  {
+   "sym": "ISRG",
+   "value": 23525359.2,
+   "name": "ISRG"
+  },
+  {
+   "sym": "XLC",
+   "value": 23111356.73741913,
+   "name": "XLC"
+  },
+  {
+   "sym": "AXTI",
+   "value": 23086684.200000003,
+   "name": "AXTI"
+  },
+  {
+   "sym": "SNPS",
+   "value": 23065412.435,
+   "name": "SNPS"
+  },
+  {
+   "sym": "LOW",
+   "value": 22776404.855,
+   "name": "LOW"
+  },
+  {
+   "sym": "DIS",
+   "value": 22657166.415,
+   "name": "DIS"
+  },
+  {
+   "sym": "RBLX",
+   "value": 22637120.695,
+   "name": "RBLX"
+  },
+  {
+   "sym": "KLAC",
+   "value": 22541350.02,
+   "name": "KLAC"
+  },
+  {
+   "sym": "PDD",
+   "value": 22494286.400000002,
+   "name": "PDD"
+  },
+  {
+   "sym": "MCD",
+   "value": 22281769.68,
+   "name": "MCD"
+  },
+  {
+   "sym": "NU",
+   "value": 22129426.935,
+   "name": "NU"
+  },
+  {
+   "sym": "TER",
+   "value": 22063002.39,
+   "name": "TER"
+  },
+  {
+   "sym": "BP",
+   "value": 21868079.5,
+   "name": "BP"
+  },
+  {
+   "sym": "DAL",
+   "value": 21854163.479999997,
+   "name": "DAL"
+  },
+  {
+   "sym": "MPWR",
+   "value": 21367792.080000002,
+   "name": "MPWR"
+  },
+  {
+   "sym": "VRT",
+   "value": 21149597.0,
+   "name": "VRT"
+  },
+  {
+   "sym": "FXI",
+   "value": 21147151.295906067,
+   "name": "FXI"
+  },
+  {
+   "sym": "QBTS",
+   "value": 21120365.68,
+   "name": "QBTS"
+  },
+  {
+   "sym": "LMT",
+   "value": 20858675.2,
+   "name": "LMT"
+  },
+  {
+   "sym": "AAOI",
+   "value": 20425614.256,
+   "name": "AAOI"
+  },
+  {
+   "sym": "FCX",
+   "value": 20104821.22,
+   "name": "FCX"
+  },
+  {
+   "sym": "SPOT",
+   "value": 20075279.970000003,
+   "name": "SPOT"
+  },
+  {
    "sym": "KWEB",
-   "value": 382439541.3833618,
+   "value": 20020190.26268959,
    "name": "KWEB"
   },
   {
-   "sym": "COF",
-   "value": 381079836.84000003,
-   "name": "COF"
+   "sym": "ETN",
+   "value": 19759763.9538,
+   "name": "ETN"
   },
   {
-   "sym": "TMUS",
-   "value": 375326094.0,
-   "name": "TMUS"
+   "sym": "BIDU",
+   "value": 19611180.93,
+   "name": "BIDU"
+  },
+  {
+   "sym": "COP",
+   "value": 19570024.055,
+   "name": "COP"
+  },
+  {
+   "sym": "JCI",
+   "value": 19456382.47,
+   "name": "JCI"
+  },
+  {
+   "sym": "MDLN",
+   "value": 19426702.68,
+   "name": "MDLN"
+  },
+  {
+   "sym": "AMGN",
+   "value": 19355959.8,
+   "name": "AMGN"
+  },
+  {
+   "sym": "RTX",
+   "value": 19226358.144,
+   "name": "RTX"
+  },
+  {
+   "sym": "VLO",
+   "value": 19190284.12,
+   "name": "VLO"
+  },
+  {
+   "sym": "ADI",
+   "value": 19052840.740000002,
+   "name": "ADI"
+  },
+  {
+   "sym": "DASH",
+   "value": 19033677.599999998,
+   "name": "DASH"
+  },
+  {
+   "sym": "VZ",
+   "value": 18832313.55,
+   "name": "VZ"
+  },
+  {
+   "sym": "NVO",
+   "value": 18505106.450000003,
+   "name": "NVO"
+  },
+  {
+   "sym": "DLTR",
+   "value": 18476363.84,
+   "name": "DLTR"
+  },
+  {
+   "sym": "CLS",
+   "value": 18136677.599999998,
+   "name": "CLS"
+  },
+  {
+   "sym": "TENB",
+   "value": 18128368.72,
+   "name": "TENB"
+  },
+  {
+   "sym": "PEP",
+   "value": 18049115.7,
+   "name": "PEP"
+  },
+  {
+   "sym": "SHEL",
+   "value": 17993023.23,
+   "name": "SHEL"
+  },
+  {
+   "sym": "GILD",
+   "value": 17941249.3,
+   "name": "GILD"
+  },
+  {
+   "sym": "APLD",
+   "value": 17734917.4,
+   "name": "APLD"
+  },
+  {
+   "sym": "VRTX",
+   "value": 17601508.13,
+   "name": "VRTX"
+  },
+  {
+   "sym": "ONDS",
+   "value": 17162467.470000003,
+   "name": "ONDS"
+  },
+  {
+   "sym": "HPE",
+   "value": 17106666.92,
+   "name": "HPE"
+  },
+  {
+   "sym": "AXP",
+   "value": 16914336.1134,
+   "name": "AXP"
+  },
+  {
+   "sym": "ELV",
+   "value": 16554922.8,
+   "name": "ELV"
+  },
+  {
+   "sym": "TMO",
+   "value": 16464882.55,
+   "name": "TMO"
+  },
+  {
+   "sym": "LKNCY",
+   "value": 16448571.41,
+   "name": "LKNCY"
+  },
+  {
+   "sym": "SPGI",
+   "value": 16213431.360000001,
+   "name": "SPGI"
+  },
+  {
+   "sym": "PBR",
+   "value": 16163966.774999999,
+   "name": "PBR"
+  },
+  {
+   "sym": "ACN",
+   "value": 16058346.754999999,
+   "name": "ACN"
+  },
+  {
+   "sym": "NOK",
+   "value": 15896818.600000001,
+   "name": "NOK"
+  },
+  {
+   "sym": "CEG",
+   "value": 15815833.879999999,
+   "name": "CEG"
+  },
+  {
+   "sym": "CCL",
+   "value": 15789384.950000001,
+   "name": "CCL"
+  },
+  {
+   "sym": "TWST",
+   "value": 15735316.07,
+   "name": "TWST"
+  },
+  {
+   "sym": "TEVA",
+   "value": 15568371.253299998,
+   "name": "TEVA"
   }
  ]
 }
